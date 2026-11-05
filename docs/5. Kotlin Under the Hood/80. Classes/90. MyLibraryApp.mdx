@@ -1,0 +1,146 @@
+---
+title: MyLibrary App (The Animal Farm Reading Room)
+---
+
+
+# The *MyLibrary* App: The *Animal Farm* Reading Room Edition
+
+Now that the pigs have taught themselves to read (and Clover has learned the first four letters of the alphabet), we are going to build a simple application to manage the official **Animal Farm Reading Room** (*MyLibrary*).
+
+Our application brings together everything we have learned—abstract classes, interfaces, data classes, regular classes, inheritance, and polymorphism—and will have the following project structure:
+
+```
+library/
+ ├── LibraryItem.kt           abstract class (The ideological blueprint for any reading material)
+ ├── Borrowable.kt            interface      (Rules for items Comrades are allowed to take to the barn)
+ ├── Book.kt                  data class     (Official revolutionary books)
+ ├── Magazine.kt              regular class  (Propaganda bulletins & farming magazines)
+ └── Main.kt                  main() function (Squealer running the library)
+
+```
+
+## 1. `LibraryItem` (Abstract Class)
+
+Represents every item stored in the farmhouse library (a book, a magazine, a pamphlet, etc.).
+Every item **must** have a `title`, a publication `year`, and an `info()` method—but the exact text returned by `info()` will be different depending on the subclass!
+
+```
+abstract class LibraryItem(
+    val title: String,
+    val year: Int
+) {
+    abstract fun info(): String
+}
+
+```
+
+## 2. `Borrowable` (Interface)
+
+Defines the behavior of items that Comrades are allowed to borrow and return to the shelf.
+Not every `LibraryItem` can be taken out of the farmhouse! For example, archival magazines or Farmer Jones's old journals might be "Read-Only on the Premises" so the sheep don't eat the pages.
+
+```
+interface Borrowable {
+    fun borrow()
+    fun returnItem()
+}
+
+```
+
+## 3. `Book` (Data Class)
+
+A `Book` is both a `LibraryItem` (it inherits from the abstract class) **and** `Borrowable` (it implements the interface). Because it is a `data class`, Squealer can also easily `.copy()` and censor editions whenever the party line changes!
+
+```
+data class Book(
+    val author: String,
+    val pages: Int,
+    val genre: String,
+    var available: Boolean = true,
+    val libraryTitle: String,
+    val libraryYear: Int
+) : LibraryItem(libraryTitle, libraryYear), Borrowable {
+
+    override fun borrow() {
+        println("Borrowed book for evening barn study: \"$title\" ($year)")
+    }
+
+    override fun returnItem() {
+        println("Returned book in hoof-mint condition: \"$title\"")
+    }
+
+    override fun info(): String =
+        "Book: \"$title\" - $author ($year), genre: $genre, pages: $pages"
+}
+
+```
+
+## 4. `Magazine` (Regular Class)
+
+A `Magazine` inherits from `LibraryItem`, so it has a `title`, `year`, and `info()`, plus its own `issue` number. However, notice that it does **not** implement `Borrowable`—magazines stay in the pigs' lounge!
+
+```
+class Magazine(
+    title: String,
+    year: Int,
+    val issue: Int
+) : LibraryItem(title, year) {
+
+    override fun info(): String = "Magazine \"$title\", issue #$issue from year $year"
+}
+
+```
+
+## 5. `Main` (Running the Library)
+
+Here we see **polymorphism** and smart type-checking (`is` and `as`) in action:
+
+* We store both `Book` and `Magazine` objects inside a single list of `LibraryItem`s.
+
+* Using `if (item is Borrowable)`, Kotlin automatically smart-casts the item so we can call `.borrow()` and `.returnItem()` only on items that actually support borrowing!
+
+```
+fun main() {
+    val items = listOf(
+        Book(
+            author = "Old Major",
+            pages = 120,
+            genre = "Revolutionary Manifesto",
+            libraryTitle = "Beasts of England: Collected Speeches",
+            libraryYear = 1945
+        ),
+        Book(
+            author = "Snowball",
+            pages = 350,
+            genre = "Engineering & Windmills",
+            libraryTitle = "Electricity for Every Stall",
+            libraryYear = 1946
+        ),
+        Magazine(
+            title = "Weekly Hoof & Snout Gazette",
+            year = 1947,
+            issue = 9
+        )
+    )
+
+    println("=== 📚 Animal Farm Official Library ===\n")
+
+    for (item in items) {
+        // Polymorphism: every item prints its own version of info()
+        println(item.info())
+
+        // Smart cast: check if this specific item implements the Borrowable interface
+        if (item is Borrowable) {
+            item.borrow()
+            item.returnItem()
+        }
+
+        println()
+    }
+
+    // Example of using copy() (Squealer updating history for the school edition!)
+    val modifiedBook = (items[0] as Book).copy(author = "Comrade Napoleon (Revised Barn Edition)")
+    println("Censored Book Copy: $modifiedBook")
+}
+
+```

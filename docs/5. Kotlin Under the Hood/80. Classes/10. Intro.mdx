@@ -1,0 +1,124 @@
+---
+title: Object-Oriented Programming (OOP) in Kotlin
+---
+
+# Object-Oriented Programming Metaphorically: The Animal Farm Edition
+
+:::info The Plot: Animal Farm in a Nutshell (Spoiler Alert: The Pigs Win)
+- The Setup: Old Farmer Jones drinks too much and forgets to feed the animals. Naturally,
+the animals get annoyed, stage a rebellion, and kick him off the farm.
+- The Dream: They rename the place Animal Farm and establish the ultimate rule of equality:
+"All animals are equal." Everyone works together, sings catchy anthems, and enjoys the hay.
+- The Plot Twist: The pigs—being the smartest in the barn—decide they should be the "managers"
+(which mostly involves eating all the apples and avoiding physical labor).
+- The Climax: A pig named Napoleon takes total control using a squad of terrifying guard dogs,
+gaslights the other animals into rewriting history, and tweaks the main rule to:
+"All animals are equal, but some animals are more equal than others."
+
+:::
+
+## 1. Abstraction
+- The Metaphor: It’s like the general concept of a "Comrade" on the farm.
+When writing the farm's constitution, you know every animal has a name and needs to work,
+but you don't care yet whether they trot, fly, or complain about the weather.
+You just need the high-level blueprint.
+- In Practice: You create an abstract class that defines what an object is and does,
+leaving out the messy details for specific animals to figure out later.
+```kotlin
+abstract class FarmAnimal(val name: String) {
+    abstract fun makeSound()
+    abstract fun doWork()
+}
+
+```
+
+## 2. Encapsulation
+- The Metaphor: It’s like the pigs locking themselves in the farmhouse kitchen.
+The rest of the farm knows the pigs are "managing the farm's resources," but nobody gets to see
+the secret stash of whiskey and stolen milk hidden inside.
+- In Practice: You hide the internal secrets and state of a class using private,
+and only expose what the outside world is allowed to see or trigger via public properties (`val`/`var`)
+and methods (`fun`).
+
+```kotlin
+class PigLeader(val name: String) {
+    // Hidden from the sheep and horses!
+    private var secretMilkStash: Int = 100
+
+    private fun drinkMilkSecretly() {
+        secretMilkStash -= 10
+    }
+
+    // What the public sees:
+    fun givePropagandaSpeech() {
+        drinkMilkSecretly()
+        println("$name says: Everything is fine, Comrades! Keep working!")
+    }
+}
+
+```
+
+## 3. Inheritance
+- The Metaphor: All animals start from the same revolutionary blueprint, but Pigs take that base idea
+and add some very special privileges on top—like walking on two legs and sleeping in beds.
+- In Practice: A new class inherits traits and behaviors from a parent class (in Kotlin,
+classes are **final by default**, so you must use the `open` or `abstract` keyword on the parent,
+and `: ParentClass()` on the child).
+
+```kotlin
+open class Comrade(val name: String) {
+    open fun sleep() {
+        println("$name is sleeping on the cold straw.")
+    }
+}
+
+class RulingPig(name: String, val hatStyle: String) : Comrade(name) {
+    fun issueCommand() {
+        println("$name (wearing a $hatStyle) orders you to build the windmill!")
+    }
+}
+
+```
+
+## 4. Polymorphism
+- The Metaphor: It’s Sunday morning and Napoleon calls a mandatory farm assembly, shouting:
+"Speak, Comrades!" The sheep bleat mindless slogans, the workhorse promises to work harder,
+and the donkey makes a cynical remark.
+It's one single command, but every animal executes it in their own unique way.
+- In Practice: One shared interface or parent method (e.g., `makeSound()`), many different
+implementations using the `override` keyword. You treat them all as `FarmAnimal`, and Kotlin
+automatically runs the right behavior.
+
+```kotlin
+class WorkHorse(name: String) : FarmAnimal(name) {
+    override fun makeSound() = println("$name: 'I will work harder!'")
+    override fun doWork() = println("$name pulls heavy boulders up the hill.")
+}
+
+class Sheep(name: String) : FarmAnimal(name) {
+    override fun makeSound() = println("$name: 'Four legs good, two legs baaa-d!'")
+    override fun doWork() = println("$name eats grass and repeats slogans.")
+}
+
+fun holdMorningAssembly(animals: List<FarmAnimal>) {
+    for (animal in animals) {
+        // Same method call, completely different results!
+        animal.makeSound()
+    }
+}
+
+```
+
+- Abstraction: Focus on the core traits of a Comrade; leave the specific species details for
+later (`abstract class`).
+- Encapsulation: Hide the stolen milk inside the class (`private`); only let the farm see
+the official speeches (`public`).
+- Inheritance: Create specialized animals based on a general class, adding extra traits where
+needed (`open` and `:`).
+- Polymorphism: Treat different animals the exact same way on a list, while letting each react
+according to its own nature (`override`).
+
+
+
+
+

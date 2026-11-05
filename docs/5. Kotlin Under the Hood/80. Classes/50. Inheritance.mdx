@@ -1,0 +1,163 @@
+---
+title: Inheritance in Kotlin
+---
+
+
+# Inheritance in Kotlin: The *Animal Farm* Edition
+
+> **Info: Inheritance**
+>
+> * It is one of the fundamental pillars of Object-Oriented Programming (OOP).
+>
+> * It allows you to create a new class (a child/derived class) based on an already existing base class (a parent/superclass).
+>
+> * The new class automatically takes over the base class's:
+>
+>   * **Properties** (traits and rations), and
+>
+>   * **Functions** (methods and daily duties).
+>
+> * The new class can also add its own special privileges or modify (override) the ones it inherited—just like the Pigs rewriting the farm rules!
+
+> **Note: The Metaphor of Inheritance**
+>
+> * Imagine a base class called `FarmWagon` as a general blueprint for farm transport: every wagon has wheels, can roll through the mud, and has a speed.
+>
+> * When you create a `PigLimousine` class, you say: *"This is still a `FarmWagon`, so it inherits the wheels and rolling ability, **but** it additionally comes with velvet cushions and a mini-bar for whiskey."* `PigLimousine` inherits all the features of `FarmWagon`, while adding its own luxurious extras.
+
+## Inheritance in Kotlin
+
+Kotlin introduces several strict bureaucratic rules regarding inheritance that differ from languages like Java:
+
+* **Classes are `final` by default**, meaning nobody is allowed to inherit from them unless the Supreme Leader explicitly marks them as `open` (Kotlin hates unplanned revolutions!).
+
+* For a class, method, or property to be inheritable or modifiable by a child class, it **must** be marked with the `open` keyword.
+
+* To customize how a derived class behaves, we use the `override` keyword to overwrite inherited:
+
+* **methods** (`fun`), and
+
+* **properties** (`val`/`var`).
+
+* Kotlin also supports:
+
+* **Abstract classes** (`abstract`), and
+
+* **Interfaces** (`interface`).
+
+* You cannot create a direct instance (object) of an abstract class or an interface—they are pure ideology, not physical animals.
+
+> **Danger: No Multiple Class Inheritance!**
+> A class can inherit from **only ONE** base class! (A Pig cannot simultaneously be a child of `FarmAnimal` and `Tractor`).
+
+> **Tip: Interfaces — Multiple Implementation**
+> While you can only have one parent class, a class can implement **MANY** interfaces (e.g., a Pig can simultaneously implement `PropagandaSpeaker`, `AppleConsumer`, and `BedSleeper`).
+
+# Examples
+
+## Example 1: The `PropagandaBanner` Class (Replacing the UFO!)
+
+* By default, classes and methods are `final` (closed to inheritance).
+
+* The `open` keyword opens a class or method so future generations can build upon it.
+
+### The Base Class
+
+```
+open class PropagandaBanner(val shape: String) {
+    open fun displayMessage() {
+        println("A $shape-shaped banner flutters in the wind: 'All Animals Are Equal!'")
+    }
+}
+
+```
+
+### The Derived (Child) Class
+
+```
+class SquealerDeluxeBanner : PropagandaBanner("Giant Barn Wall") {
+    fun repaintAtNight() {
+        println("Squealer secretly climbs a ladder with a bucket of white paint at midnight!")
+    }
+
+    override fun displayMessage() {
+        println("The Giant Barn Wall banner now screams: 'SOME ANIMALS ARE MORE EQUAL THAN OTHERS!'")
+    }
+}
+
+```
+
+* `SquealerDeluxeBanner` inherits from `PropagandaBanner` (passing `"Giant Barn Wall"` directly into the parent's constructor).
+
+* It adds a brand-new, suspicious function: `repaintAtNight()`.
+
+* The `override` keyword replaces the original `displayMessage()` behavior with the updated party line.
+
+### Using It in the Program
+
+```
+fun main() {
+    val oldBanner = PropagandaBanner("rectangular")
+    oldBanner.displayMessage()
+    // Prints: A rectangular-shaped banner flutters in the wind: 'All Animals Are Equal!'
+
+    val updatedBanner = SquealerDeluxeBanner()
+    updatedBanner.displayMessage()
+    // Prints: The Giant Barn Wall banner now screams: 'SOME ANIMALS ARE MORE EQUAL THAN OTHERS!'
+
+    updatedBanner.repaintAtNight()
+    // Prints: Squealer secretly climbs a ladder with a bucket of white paint at midnight!
+}
+
+```
+
+## Example 2: The `FarmAnimal` and `GuardDog` Classes
+
+Here we see how both **properties** (`val`) and **methods** (`fun`) can be marked as `open` in the parent class and customized with `override` in the child class:
+
+```
+// The base class (parent) MUST be marked as `open` to allow inheritance.
+open class FarmAnimal(val species: String) {
+
+    // An open property that child classes are allowed to override
+    open val voice: String = "Generic barnyard noises"
+
+    // An open method that child classes are allowed to override
+    open fun makeSound() {
+        println("$species makes a sound: $voice")
+    }
+}
+
+// The derived class (child) inherits from `FarmAnimal`.
+// The `species` value passed to `GuardDog` is forwarded directly to the `FarmAnimal` constructor!
+class GuardDog(species: String) : FarmAnimal(species) {
+
+    // Overriding the `voice` property
+    override val voice: String = "Terrifying Growl & Barking"
+
+    // Overriding the `makeSound` method
+    override fun makeSound() {
+        println("$species barks aggressively to silence dissent: $voice!")
+    }
+
+    // A method specific ONLY to the GuardDog class
+    fun wagTailForNapoleon() {
+        println("The dog wags its tail, waiting for a biscuit from Comrade Napoleon.")
+    }
+}
+
+// Testing our hierarchy
+fun main() {
+    val genericAnimal = FarmAnimal("Barnyard Mammal")
+    genericAnimal.makeSound()
+    // Prints: Barnyard Mammal makes a sound: Generic barnyard noises
+
+    val jessie = GuardDog("Napoleon's Secret Police Hound")
+    jessie.makeSound()
+    // Prints: Napoleon's Secret Police Hound barks aggressively to silence dissent: Terrifying Growl & Barking!
+
+    jessie.wagTailForNapoleon()
+    // Prints: The dog wags its tail, waiting for a biscuit from Comrade Napoleon.
+}
+
+```

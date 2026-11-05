@@ -1,0 +1,130 @@
+---
+title: Classes in Kotlin
+---
+
+
+# Classes and Objects in Kotlin: The Animal Farm Edition
+- A Class is the definition, blueprint, or official party template based on which you create objects.
+- An Object is a specific, living, breathing instance of that class walking around the barn.
+
+## Metaphorical Explanation
+:::note Who was Snowball in Animal Farm?
+
+In the book: Snowball is one of the original leaders of the animal rebellion alongside Napoleon
+(historically representing Leon Trotsky). He is an intellectual, an eloquent speaker, and a visionary
+who actually draws up the blueprints for the windmill to improve the animals' lives. However,
+Napoleon uses his secret police (the guard dogs) to violently exile Snowball from the farm. Afterward,
+Napoleon takes credit for Snowball's ideas and uses him as a permanent scapegoat for any misfortune,
+accident, or storm that strikes the farm.
+
+:::
+
+
+- A Class is like Snowball’s Blueprint for the Windmill (or the official "Ideal Comrade Registration Form"):
+    - The blueprint describes in detail:
+        - What materials (or traits) are required, and
+        - How the windmill is supposed to generate power (or how a Comrade should work)—
+    - But the blueprint itself cannot grind a single grain of corn! You can't sleep inside a paper drawing.
+  It simply tells you how to build one.
+
+- An Object:
+    - Is the actual Windmill standing on the hill (or a specific animal, like Boxer the horse,
+  standing in the mud), built according to the blueprint.
+    - You can build multiple windmills using the exact same blueprint (especially since the first one
+  gets blown up anyway).
+    - Each built windmill or recruited animal is a concrete object—you can interact with it, paint
+  slogans on it, or overwork it.
+
+```kotlin
+// This is a CLASS — the official blueprint for a Revolutionary Comrade
+class Comrade(
+    val name: String,       // The animal's name
+    val species: String,    // Pig, Horse, Sheep, etc.
+    val dailyRations: Int   // How many apples they get per day
+) {
+    // This is an object METHOD.
+    // Every animal created from this blueprint will know how to
+    // report their status during the Sunday morning roll call.
+    fun reportForDuty() {
+        println("Comrade $name ($species) reporting! Daily apple ration: $dailyRations.")
+    }
+}
+
+// Creating OBJECTS — actual, living animals on the farm based on the blueprint (Class)
+fun main() {
+    val boxer = Comrade("Boxer", "Workhorse", 2)
+    val napoleon = Comrade("Napoleon", "Supreme Pig", 50) // "Some animals are more equal..."
+
+    boxer.reportForDuty()    // Prints: Comrade Boxer (Workhorse) reporting! Daily apple ration: 2.
+    napoleon.reportForDuty() // Prints: Comrade Napoleon (Supreme Pig) reporting! Daily apple ration: 50.
+}
+```
+
+## The Official Definition
+In Kotlin (and Object-Oriented Programming in general):
+- A Class is a description of what a certain "type of thing" should look like and what it should be
+capable of doing (e.g., a Rebel Animal, a Windmill, a Commandment).
+- An Object is the finished, existing entity (an instance) created in your computer's memory based
+on that class (the blueprint).
+
+## Defining a Class
+Defining a class in Kotlin is easier than convincing the sheep to chant a new slogan.
+We simply use the `class` keyword:
+```kotlin
+class ClassName(){
+
+}
+```
+
+Let's look at a proper definition of a `RebelAnimal` class with mutable properties:
+
+```kotlin
+class RebelAnimal {
+    // Instance variables (Properties)
+    var name: String = ""
+    var loyaltyLevel: Int = 100
+
+    // Method inside the class
+    fun greetComrades() {
+        println("Greetings, Comrades! My name is $name and my loyalty to the Farm is at $loyaltyLevel%!")
+    }
+}
+
+```
+
+## Creating an Object (Instantiation)
+Once the pigs have drafted the class definition, we can start populating the farm inside our `main()`
+function.
+Notice how in Kotlin we don't even need the new keyword—you just call the class name like a function:
+
+```kotlin
+class RebelAnimal {
+    // Instance variables (Properties)
+    var name: String = ""
+    var loyaltyLevel: Int = 100
+
+    // Method inside the class
+    fun greetComrades() {
+        println("Greetings, Comrades! My name is $name and my loyalty to the Farm is at $loyaltyLevel%!")
+    }
+}
+
+fun main() {
+    // Creating an object (instance) of the RebelAnimal class
+    val donkey = RebelAnimal()
+
+    // Assigning values to its properties
+    donkey.name = "Benjamin"
+    donkey.loyaltyLevel = 15 // Benjamin is famously cynical about the revolution
+
+    // Calling the object's method
+    donkey.greetComrades()
+    // Prints: Greetings, Comrades! My name is Benjamin and my loyalty to the Farm is at 15%!
+}
+
+```
+
+
+
+
+

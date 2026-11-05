@@ -1,0 +1,228 @@
+---
+title: Constructors in Kotlin
+---
+
+# Constructors in Kotlin: The Animal Farm Edition
+
+A Constructor is a special function used to bring an object of a given class into existence and
+initialize its properties right at birth (or recruitment).
+
+Instead of creating an empty, nameless animal and manually assigning its name and loyalty later like
+a disorganized farmer, we pass those values directly into the constructor the moment the animal joins
+the Revolution.
+
+## Metaphorical Explanation
+:::note Who was Squealer in Animal Farm?
+
+In the book: Squealer is Napoleon’s second-in-command and the farm's minister of propaganda
+(historically representing the Soviet newspaper Pravda). He is incredibly persuasive—capable of
+convincing the animals that "black is white." Whenever the pigs break a rule, Squealer sneaks out
+at night to secretly rewrite the Seven Commandments on the barn wall, gaslighting the other animals
+into thinking their memories are just failing them.
+
+:::
+
+
+
+Sticking to our Animal Farm reality:
+- A Constructor is the exact moment Squealer the pig stands at the barn door with a clipboard,
+takes the blank "Comrade Blueprint," fills in the newcomer's name and ration size, stamps it, and
+officially welcomes a new citizen to Animal Farm.
+
+It is that "magical bureaucratic moment" ;) when an abstract party rulebook turns into a real,
+working animal standing in the mud.
+
+In short:
+- The Blueprint (Class) states what data is required (e.g., species, daily apple ration).
+- The Constructor is the action: you take the blueprint, write down "Workhorse" and 2 apples,
+stamp the hoofprint, and push the animal into the field.
+- The Result? You have a ready-to-work Comrade—an Object!
+
+
+```kotlin
+class Comrade(val species: String, val appleRation: Int) // <-- This is the constructor!
+
+// Calling the constructor — creating an object/instance
+val boxer = Comrade("Workhorse", 2)
+// It’s as if you shouted to the Recruitment Committee:
+// "Sign up a new Comrade: species 'Workhorse', apple ration: 2!"
+// (And the farm bureaucracy immediately makes it happen...)
+```
+
+## Example with the RebelAnimal Class
+Look how much cleaner this is compared to manually setting properties line by line:
+
+```kotlin
+class RebelAnimal(val name: String, var loyaltyLevel: Int) {
+    fun greetComrades() {
+        println("Greetings, Comrades! My name is $name and my loyalty is at $loyaltyLevel%.")
+    }
+}
+
+fun main() {
+    // Creating an object using the constructor right away
+    val clover = RebelAnimal("Clover", 95)
+    clover.greetComrades() // Prints: Greetings, Comrades! My name is Clover and my loyalty is at 95%.
+}
+```
+
+## Types of Constructors
+Kotlin—much like Napoleon’s administration—offers two ways to process paperwork:
+- Primary Constructors (The Standard Party Registration), and
+- Secondary Constructors (The Special Backdoor Bureaucracy).
+
+Each has its own specific uses and quirks.
+
+### Metaphorical Explanation
+Imagine you are Squealer, head of the Farm Recruitment Office, holding the official Comrade Registration
+Form (the Class).
+
+Different animals show up at the gate under different circumstances—sometimes it's a fully
+documented horse, sometimes it's a stray sheep who barely knows its own name, and sometimes it's a
+VIP Pig who gets automatic perks.
+
+
+#### 1. Primary Constructor
+This is the main, mandatory registration desk at the front of the barn.
+The sign on the wall clearly states:
+
+To register a Comrade, you MUST provide: their Name and their Daily Apple Ration.
+Every standard registration asks for these two exact things—no exceptions.
+
+```kotlin
+class Comrade(val name: String, val appleRation: Int) // <-- Primary constructor
+
+// You always provide the name and the ration—the bare essentials.
+val snowball = Comrade("Snowball", 10)
+
+```
+#### 2. Secondary Constructor
+This is like a footnote scribbled at the bottom of the barn wall for special cases:
+
+Short on time? Recruiting a regular sheep? Just give us the Name, and we will automatically set their
+Apple Ration to 0!
+Or: If it's an anonymous stray, don't give us anything—we'll name them "Comrade X" and give them
+0 apples by default.
+
+
+```kotlin
+class Comrade(val name: String, val appleRation: Int) {
+    // this(name, 0) calls the primary constructor above!
+    constructor(name: String) : this(name, 0) // Secondary constructor
+}
+
+// Now you have a fast-track registration option for ordinary farm animals:
+val randomSheep = Comrade("Muriel") // Creates a Comrade named "Muriel" with 0 apples!
+
+```
+
+
+### Primary Constructor in Detail
+The primary constructor is the concise, most popular way to initialize classes in Kotlin.
+
+It lives right in the class header and lets you declare and initialize properties on the
+fly without cluttering the class body.
+
+
+General syntax
+```kotlin
+class ClassName(val property1: Type1, var property2: Type2) {
+    // Class body (optional — if you have no methods, you can even skip the curly braces!)
+}
+
+```
+
+EXAMPLE:
+```kotlin
+class RebelAnimal(val name: String, var loyaltyLevel: Int) {
+    // Additional methods or logic
+    fun greetComrades() {
+        println("Greetings, Comrades! My name is $name and my loyalty is at $loyaltyLevel%.")
+    }
+}
+
+fun main() {
+    val boxer = RebelAnimal("Boxer", 100)
+    boxer.greetComrades() // Prints: Greetings, Comrades! My name is Boxer and my loyalty is at 100%.
+}
+```
+
+### Secondary Constructor in Detail
+Secondary constructors are defined inside the class body using the constructor keyword.
+
+They provide alternative ways to create an object when one single template isn't flexible enough.
+
+:::tip The Golden Rules of Secondary Constructors:
+- If a class has a primary constructor, every secondary constructor must delegate to it
+(directly or indirectly through another secondary constructor) using the `this` keyword.
+Everyone still has to pass through Napoleon's main desk eventually!
+
+- The primary constructor always runs first, before the code inside the secondary constructor's curly
+braces is executed.
+
+- You use secondary constructors when initialization requires extra steps or custom logic for
+specific scenarios.
+
+:::
+
+```kotlin
+class FarmProject(val projectName: String, val supervisor: String) {
+    var yearsToComplete: Int = 1 // Additional property with a default starting value
+
+    // The primary constructor sets projectName and supervisor,
+    // while this secondary constructor also sets yearsToComplete:
+    constructor(projectName: String, supervisor: String, yearsToComplete: Int) : this(projectName, supervisor) {
+        this.yearsToComplete = yearsToComplete
+    }
+
+    // Default constructor for top-secret pig projects:
+    constructor() : this("Classified Pig Luxury Project", "Napoleon", 99) {
+        // Sets everything to suspicious default values
+    }
+}
+
+fun main() {
+    val project1 = FarmProject("The Great Windmill", "Snowball", 3)
+    val project2 = FarmProject("Apple Orchard Expansion", "Squealer")
+    val project3 = FarmProject()
+
+    println(project1.projectName) // The Great Windmill
+    println(project2.projectName) // Apple Orchard Expansion
+    println(project3.projectName) // Classified Pig Luxury Project
+}
+
+```
+
+### Classes Without a Primary Constructor
+If a class does not have a primary constructor in its header at all (old-school anarchy style!),
+secondary constructors work independently and don't need to call a primary constructor—though they
+can still call each other using this:
+
+```kotlin
+class GuardDog {
+    var name: String       // Object property
+    var barkVolume: Int    // Object property
+
+    // Secondary constructor with no arguments
+    constructor() {
+        name = "Unnamed Puppy"
+        barkVolume = 10
+    }
+
+    // Secondary constructor with two parameters
+    constructor(name: String, barkVolume: Int) {
+        this.name = name
+        this.barkVolume = barkVolume
+    }
+
+    // Secondary constructor with one parameter (delegating to the two-parameter one)
+    constructor(name: String) : this(name, 100) {
+        // Calls the constructor above using `this`, setting default barkVolume to 100
+    }
+}
+```
+
+
+
+
+

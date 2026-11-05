@@ -1,0 +1,165 @@
+---
+title: Interfaces in Kotlin
+---
+
+# Interfaces (`interface`) in Kotlin: The *Animal Farm* Edition
+
+## Definition
+
+:::info What is an Interface?
+* An **Interface** (`interface`) is a contract of behavior—a list of skills, duties, or capabilities that a class promises to perform.
+* While a **class** defines *what an object IS* (e.g., `Horse`, `Pig`, `Tractor`), an **interface** defines *what an object CAN DO* (e.g., `CanPullHeavyLoads`, `PropagandaSpeaker`, `MilkDrinker`).
+* Any class—even completely unrelated ones!—can sign this contract (implement the interface) and guarantee it will fulfill those duties.
+:::
+
+:::note The Metaphor: Party Committee Badges
+* On Animal Farm, your **species** (base class) is set at birth—a `Horse` cannot suddenly inherit from `Bird`.
+* However, Comrade Napoleon hands out **Committee Badges** (Interfaces) for specific skills!
+* Take the `HeavyPuller` badge, for example:
+* **Boxer the Horse** (a living animal) wears the `HeavyPuller` badge because he drags boulders up the hill.
+* **The New Farm Tractor** (a cold, lifeless machine) *also* wears the `HeavyPuller` badge because it drags boulders up the hill!
+* Even though a `Horse` and a `Tractor` share zero DNA (no common parent class), Napoleon can shout: *"All `HeavyPuller`s, haul this stone!"* and both will get the job done.
+* Better yet, while an animal can only have **one** parent class, it can wear **as many badges (interfaces) as fits on its chest!**
+:::
+
+---
+
+## Key Rules of Interfaces in Kotlin
+
+* You define an interface using the `interface` keyword instead of `class`.
+* **No State (No Backing Fields):** Interfaces cannot store state in memory (they have no `field`s and no constructors). They only define method signatures and abstract properties.
+* **Default Implementations:** Unlike old-school Java, Kotlin interfaces *can* provide default method bodies! If a badge comes with standard instructions, the class doesn't even have to rewrite it unless it wants to.
+* **Open by Default:** Everything inside an interface is automatically `open`—you don't need to write the `open` keyword.
+* **Multiple Implementation:** A class can inherit from only **one** superclass, but it can implement **many** interfaces separated by commas.
+
+---
+
+## 1. Defining and Implementing an Interface
+
+Let's create an official farm duty contract called `SloganChanter`.
+Notice how `singAnthem()` has a default implementation, while `chantSlogan()` is abstract (empty) and **must** be overridden by whoever signs the contract:
+
+```kotlin
+interface SloganChanter {
+    val volumeDecibels: Int // Abstract property (no backing field!)
+
+    // Abstract method — no body, every class MUST implement this on its own
+    fun chantSlogan()
+
+    // Method WITH a default implementation — classes get this behavior for free!
+    fun singAnthem() {
+        println("🎵 Beasts of England, beasts of Ireland... (sung at $volumeDecibels dB) 🎵")
+    }
+}
+```
+
+Now let's have a `Sheep` class implement this interface using a colon `:` (notice there are **no parentheses `()`** after an interface name, because interfaces don't have constructors!):
+
+```kotlin
+class Sheep(val name: String) : SloganChanter {
+
+    // Fulfilling the property contract
+    override val volumeDecibels: Int = 95
+
+    // Fulfilling the method contract
+    override fun chantSlogan() {
+        println("$name bleats: 'FOUR LEGS GOOD, TWO LEGS BAAA-D!'")
+    }
+}
+
+fun main() {
+    val muriel = Sheep("Muriel")
+    muriel.chantSlogan() // Prints: Muriel bleats: 'FOUR LEGS GOOD, TWO LEGS BAAA-D!'
+    muriel.singAnthem()  // Uses the default interface method!
+}
+```
+
+---
+
+## 2. Unrelated Classes Sharing the Same Interface
+
+Here is the real superpower of interfaces: connecting classes that have nothing in common in their family tree.
+
+```kotlin
+interface HeavyPuller {
+    val maxLoadKg: Int
+    fun haulBoulders()
+}
+
+// Class 1: A living, breathing animal
+class Workhorse(val name: String) : HeavyPuller {
+    override val maxLoadKg: Int = 500
+
+    override fun haulBoulders() {
+        println("Horse $name strains every muscle to pull $maxLoadKg kg of stone for the Windmill!")
+    }
+}
+
+// Class 2: A mechanical machine bought from Mr. Pilkington
+class SteamTractor(val model: String) : HeavyPuller {
+    override val maxLoadKg: Int = 2000
+
+    override fun haulBoulders() {
+        println("Tractor [$model] belches black smoke and drags $maxLoadKg kg of stone up the hill!")
+    }
+}
+
+fun main() {
+    // One list holding both a Horse and a Tractor, treated simply as HeavyPullers!
+    val quarryCrew: List<HeavyPuller> = listOf(
+        Workhorse("Boxer"),
+        SteamTractor("IronComrade-3000")
+    )
+
+    for (puller in quarryCrew) {
+        puller.haulBoulders()
+    }
+}
+```
+
+---
+
+## 3. Combining Inheritance + Multiple Interfaces
+
+An elite Pig on the farm can inherit from a base class (`FarmAnimal`) **and** implement multiple privilege interfaces at the exact same time:
+
+```kotlin
+open class FarmAnimal(val name: String)
+
+interface AppleEater {
+    fun eatApples() {
+        println("Crunch, crunch! Eating delicious orchard apples for brainpower.")
+    }
+}
+
+interface BedSleeper {
+    fun sleepInBed()
+}
+
+// Inheriting from 1 class (FarmAnimal) and implementing 2 interfaces (AppleEater, BedSleeper)
+class SupremePig(name: String) : FarmAnimal(name), AppleEater, BedSleeper {
+
+    override fun sleepInBed() {
+        println("Comrade $name sleeps comfortably in the farmhouse bed (with sheets removed, of course!).")
+    }
+}
+
+fun main() {
+    val napoleon = SupremePig("Napoleon")
+    println("Checking daily routine for ${napoleon.name}:")
+    napoleon.eatApples()  // From AppleEater interface
+    napoleon.sleepInBed() // From BedSleeper interface
+}
+```
+
+---
+
+## Summary: Abstract Class vs. Interface
+
+| Feature | Abstract Class (`abstract class`) | Interface (`interface`) |
+| :--- | :--- | :--- |
+| **Metaphor** | Who you **ARE** (your biological species / blueprint) | What you **CAN DO** (your badges, skills & privileges) |
+| **Multiple Inheritance?** | **No** — a class can inherit from only **1** class | **Yes** — a class can implement **many** interfaces |
+| **Constructors?** | **Yes** — can have primary & secondary constructors | **No** — interfaces never have constructors |
+| **State (`field`)?** | **Yes** — can store property values in memory | **No** — properties cannot have backing `field`s |
+| **Syntax** | `class Pig : FarmAnimal()` *(with parentheses)* | `class Pig : AppleEater` *(no parentheses)* |

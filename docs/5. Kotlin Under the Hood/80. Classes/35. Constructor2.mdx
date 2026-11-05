@@ -1,0 +1,152 @@
+---
+title: Default Parameters and Init Blocks in Kotlin
+---
+
+
+# Default Parameter Values & `init` Blocks: The Animal Farm Edition
+
+
+When organizing a revolution, efficiency is key. You don't want Squealer filling out the same
+repetitive paperwork for every single sheep, and you certainly want a mandatory security check
+the moment a new animal steps onto the farm.
+
+This is where Default Parameter Values and `init` blocks come into play!
+
+
+## 1. Default Parameter Values
+In Kotlin, you can assign default values to constructor parameters.
+If a value isn't provided when creating the object, the compiler automatically uses the default one.
+
+:::info Why is this useful?
+It heavily reduces the need for multiple Secondary Constructors!
+Instead of writing 3 different constructors for different scenarios, you write one Primary Constructor
+with smart defaults.
+
+:::
+
+
+### The Metaphor: The Default Sheep
+Imagine the farm's registration desk. 90% of the animals signing up are just regular sheep with
+standard rations.
+
+Instead of making Squealer write "Sheep" and "0 apples" every single time,
+the form comes pre-printed with those values. If a horse or a pig shows up, Squealer simply crosses out
+the default and writes in the new data.
+
+
+### Example
+```kotlin
+// The primary constructor has default values for 'species' and 'appleRation'
+class Comrade(
+    val name: String,
+    val species: String = "Sheep",
+    var appleRation: Int = 0
+) {
+    fun printID() {
+        println("Comrade $name | Species: $species | Apples: $appleRation")
+    }
+}
+
+fun main() {
+    // 1. Providing all values (Overriding the defaults)
+    val boxer = Comrade("Boxer", "Horse", 2)
+
+    // 2. Providing only the name (Relying on defaults for the rest)
+    val randomAnimal = Comrade("Barnaby")
+
+    // 3. Named arguments: Providing name and apples, but leaving species as default!
+    val VIPSheep = Comrade(name = "Fluff", appleRation = 5)
+
+    boxer.printID()      // Comrade Boxer | Species: Horse | Apples: 2
+    randomAnimal.printID() // Comrade Barnaby | Species: Sheep | Apples: 0
+    VIPSheep.printID()   // Comrade Fluff | Species: Sheep | Apples: 5
+}
+```
+
+## 2. The init Block (Initialization Block)
+
+The Primary Constructor in Kotlin doesn't have a body (no curly braces `{}` in the class header).
+So, where do you put the code that needs to run exactly when the object is created? Enter the `init` block.
+
+:::info What is an init block?
+- It is a block of code inside the class that executes immediately **after the primary constructor**.
+- You can have multiple init blocks in a single class, and they execute in the order they appear.
+
+They are perfect for validation, printing welcome messages, or complex setup logic.
+:::
+
+
+### The Metaphor: The Border Security Checkpoint
+An `init` block is the security checkpoint right behind the registration desk.
+The moment a new `Comrade` object is constructed, the guard dogs pull them aside to check their
+paperwork. Are they secretly a human? Did they demand too many apples? The `init` block catches this
+before the animal is allowed into the barn.
+
+
+### Example
+```kotlin
+class FarmResident(val name: String, val species: String) {
+
+    // This code runs the moment a FarmResident is created!
+    init {
+        println("--> [SECURITY LOG]: Processing registration for $name...")
+
+        // Validation check: Humans are strictly forbidden!
+        if (species.lowercase() == "human") {
+            println("🚨 ALARM! Human detected! Unleash the guard dogs on $name! 🚨")
+            // In a real app, we might throw an Exception here:
+            // throw IllegalArgumentException("Humans are not allowed on Animal Farm!")
+        } else {
+            println("✅ Welcome to Animal Farm, Comrade $name!")
+        }
+    }
+}
+
+fun main() {
+    println("Registering Clover...")
+    val clover = FarmResident("Clover", "Horse")
+
+    println("\nRegistering Mr. Jones...")
+    val jones = FarmResident("Jones", "Human")
+}
+```
+
+## Bringing It All Together
+Let's combine Default Parameters and `init` blocks to create a highly efficient,
+highly suspicious pig administration class.
+
+```kotlin
+class PigManager(
+    val name: String,
+    var loyaltyScore: Int = 100,      // Default parameter
+    val wearsClothes: Boolean = false // Default parameter
+) {
+    // The init block validates the data instantly upon creation
+    init {
+        require(loyaltyScore >= 50) {
+            "Treason! $name's loyalty is too low ($loyaltyScore)!"
+        }
+
+        if (wearsClothes) {
+            println("Notice: $name is wearing clothes. Remember: Four legs good, two legs better!")
+        } else {
+            println("Notice: $name has joined the committee.")
+        }
+    }
+}
+
+fun main() {
+    // Works perfectly, uses defaults:
+    val squealer = PigManager("Squealer")
+
+    // Works perfectly, overrides clothes:
+    val napoleon = PigManager("Napoleon", wearsClothes = true)
+
+    // CRASHES THE PROGRAM! Throws an IllegalArgumentException because of the init block 'require'
+    // val snowball = PigManager("Snowball", loyaltyScore = 10)
+}
+
+```
+
+
+

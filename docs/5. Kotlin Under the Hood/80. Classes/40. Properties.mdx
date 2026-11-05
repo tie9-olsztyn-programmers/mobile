@@ -1,0 +1,201 @@
+---
+title: Properties in Kotlin
+---
+
+# Properties in Kotlin: The *Animal Farm* Edition
+
+## Property vs. Field
+
+:::warning  A Field is NOT a Property :::
+
+### Field
+- Field: The simplest variable declared inside a class.
+- It is simply a dusty storage bin in the barn where a value is kept.
+- In many programming languages (e.g., Python, JavaScript, C#), a field is just a raw chunk of memory
+assigned to an object.
+- Typically, it has no extra logic or security guards—something is just written there, plain and simple.
+
+### Property
+In Kotlin, a **property** is a clever package deal that combines:
+- A **backing field** (`field`), and
+- **Accessor methods** (a *getter* and a *setter*), familiar from languages like Java or C#.
+
+In Kotlin, when you declare a property (e.g., `var dailyWorkHours`), the compiler automatically:
+- Generates a hidden backing field (`field`) to store the value, and
+- Generates default *getter* and *setter* methods behind the scenes.
+
+**Property:** A trait of an object that you interact with from the outside,
+automatically routed through special inspection methods (`get`/`set`).
+- In Kotlin, a property is an **interface to a value**—you can read and modify the value,
+and even attach Pig-approved propaganda logic (like limits or automatic adjustments).
+- A **property** *can* use a backing field (`field`) to hold data in memory, but it doesn't have to—getters and setters can also calculate values dynamically on the fly!
+
+```
+class Workhorse {
+    var dailyWorkHours: Int = 8
+        set(value) {
+            // A property with its own custom logic:
+            // Napoleon says you can never work more than 24 hours a day (unfortunately)
+            field = if (value > 24) 24 else value
+        }
+}
+
+```
+- `dailyWorkHours` is the **property**,
+- `field` is the hidden **backing field** that actually stores the number inside the property,
+- The setter's logic ensures the work hours never exceed 24 hours a day.
+
+:::tip Field vs. Property — The Metaphor
+- `field`** – This is the actual **grain silo** locked inside the barn (it exists, it holds the grain,
+and ordinary animals aren't allowed to look inside it directly).
+- `property`** – This is **Squealer standing at the barn window with a chalkboard**
+(the public interface):
+    - You can ask Squealer how much grain is left (reading the value – *getter*).
+    - You can hand over a bucket of grain to put inside (changing the value – *setter*).
+    - However, Squealer might step in with custom logic—for example, refusing a negative amount of grain,
+  or secretly taking a cut for the pigs before putting the rest into the `field`!
+
+**In short:** T
+- he *field* is the physical storage container;
+- the *property* is the official bureaucratic window you interact with.
+
+:::
+
+## Declaring Properties
+
+Properties in Kotlin are defined using two keywords:
+- `var` (for mutable properties that can be changed—like the Seven Commandments on the barn wall), or
+- `val` (for read-only properties that are set once and cannot be altered—like an animal's species).
+
+```kotlin
+class Comrade {
+    var name: String = "Unknown Rebel" // Mutable property (can be modified)
+    val legsCount: Int = 4             // Read-only property (constant)
+}
+
+fun main() {
+    val comrade = Comrade()
+    comrade.name = "Boxer"        // Changing the `name` property
+    println(comrade.name)         // Prints: Boxer
+    println(comrade.legsCount)    // Prints: 4
+    // comrade.legsCount = 2      // Compilation error! `legsCount` is read-only (val)
+}
+
+```
+
+## Custom Getters and Setters
+
+### Custom Getter Definition
+
+Sometimes a property doesn't need to store anything in a `field` at all—it can just calculate
+the answer every time someone asks for it:
+
+```kotlin
+class Pasture(var widthInMeters: Int, var lengthInMeters: Int) {
+    val totalGrazingArea: Int
+        get() = widthInMeters * lengthInMeters // Custom getter: calculates area on the fly!
+}
+
+fun main() {
+    val meadow = Pasture(5, 10)
+    println(meadow.totalGrazingArea) // Prints: 50
+
+    // The pigs annex part of the neighboring farm:
+    meadow.widthInMeters = 7
+    println(meadow.totalGrazingArea) // Prints: 70 (the value is recalculated automatically!)
+}
+
+```
+
+### Custom Setter Definition
+
+You can also intercept anyone trying to change a property's value by writing a custom `set(value)` block. Inside it, `value` is the new incoming data, and `field` is the actual storage variable:
+
+```kotlin
+class FarmCitizen {
+    var loyaltyLevel: Int = 100
+        set(value) {
+            if (value >= 0) {
+                field = value // We only update the backing field if the number is non-negative
+            } else {
+                println("Treason! Loyalty level cannot be negative. Sending the dogs...")
+            }
+        }
+}
+
+fun main() {
+    val sheep = FarmCitizen()
+    sheep.loyaltyLevel = 85      // Works fine
+    println(sheep.loyaltyLevel)  // Prints: 85
+
+    sheep.loyaltyLevel = -10     // Prints: Treason! Loyalty level cannot be negative. Sending the dogs...
+    println(sheep.loyaltyLevel)  // Prints: 85 (the value remained unchanged!)
+}
+
+```
+
+## Late Initialization (`lateinit`)
+
+Normally, Kotlin forces you to give every property an initial value right away
+(in the constructor or at declaration). But what if the pigs haven't decided on the official title of
+a new Commander yet? You can promise Kotlin: *"Relax, Comrade Compiler,
+I will initialize this `var` later before anyone reads it!"* using `lateinit`:
+
+```kotlin
+class PigOfficial {
+    lateinit var officialTitle: String // Declaring a property with late initialization
+
+    fun bestowTitle(newTitle: String) {
+        officialTitle = newTitle
+    }
+
+    fun introduceSelf() {
+        // Using `::officialTitle.isInitialized` to safely check if a title has been assigned yet
+        if (::officialTitle.isInitialized) {
+            println("Bow before me, Comrades! My title is: $officialTitle")
+        } else {
+            println("My glorious title has not been invented by the committee yet.")
+        }
+    }
+}
+
+fun main() {
+    val napoleon = PigOfficial()
+    napoleon.introduceSelf() // Prints: My glorious title has not been invented by the committee yet.
+
+    napoleon.bestowTitle("Father of All Animals, Terror of Mankind")
+    napoleon.introduceSelf() // Prints: Bow before me, Comrades! My title is: Father of All Animals, Terror of Mankind
+}
+
+```
+
+:::tip The Reference Operator `::`
+- The `::` operator lets you grab a **reference** to a property, a function, or an entire class.
+- As we just saw, `lateinit` properties can be inspected to see if they are ready
+using `::propertyName.isInitialized`.
+- This operator is used when you want to talk about the *concept* or *slot* of a property/function
+itself, rather than immediately grabbing its current value.
+- It allows you to treat functions and properties like portable objects
+(for example, passing them around as arguments to higher-order functions, like a clipboard passed between pig inspectors).
+
+```kotlin
+class Comrade(val name: String, val age: Int)
+
+fun main() {
+    val boxer = Comrade("Boxer", 12)
+
+    // Getting a reference to the `name` property of the Comrade class
+    val nameReference = Comrade::name
+    println(nameReference) // Prints: val Comrade.name: kotlin.String
+
+    // Extracting the actual property value from a specific object using the reference
+    println(nameReference.get(boxer)) // Prints: Boxer
+}
+
+```
+
+
+:::
+
+
+
