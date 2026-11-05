@@ -6,38 +6,54 @@ title: Interfaces in Kotlin
 
 ## Definition
 
-:::info What is an Interface?
-* An **Interface** (`interface`) is a contract of behavior—a list of skills, duties, or capabilities that a class promises to perform.
-* While a **class** defines *what an object IS* (e.g., `Horse`, `Pig`, `Tractor`), an **interface** defines *what an object CAN DO* (e.g., `CanPullHeavyLoads`, `PropagandaSpeaker`, `MilkDrinker`).
-* Any class—even completely unrelated ones!—can sign this contract (implement the interface) and guarantee it will fulfill those duties.
-:::
+info What is an Interface?
+* An **Interface** (`interface`) is a contract of behavior—a list of skills, duties, or capabilities
+that a class promises to perform.
+* While a **class** defines *what an object IS* (e.g., `Horse`, `Pig`, `Tractor`),
+an **interface** defines *what an object CAN DO* (e.g., `CanPullHeavyLoads`, `PropagandaSpeaker`,
+`MilkDrinker`).
+* Any class—even completely unrelated ones!—can sign this contract (implement the interface) and
+guarantee it will fulfill those duties.
+
 
 :::note The Metaphor: Party Committee Badges
-* On Animal Farm, your **species** (base class) is set at birth—a `Horse` cannot suddenly inherit from `Bird`.
+* On Animal Farm, your **species** (base class) is set at birth—a `Horse` cannot suddenly
+inherit from `Bird`.
 * However, Comrade Napoleon hands out **Committee Badges** (Interfaces) for specific skills!
 * Take the `HeavyPuller` badge, for example:
-* **Boxer the Horse** (a living animal) wears the `HeavyPuller` badge because he drags boulders up the hill.
-* **The New Farm Tractor** (a cold, lifeless machine) *also* wears the `HeavyPuller` badge because it drags boulders up the hill!
-* Even though a `Horse` and a `Tractor` share zero DNA (no common parent class), Napoleon can shout: *"All `HeavyPuller`s, haul this stone!"* and both will get the job done.
-* Better yet, while an animal can only have **one** parent class, it can wear **as many badges (interfaces) as fits on its chest!**
+* **Boxer the Horse** (a living animal) wears the `HeavyPuller` badge because he drags boulders up
+the hill.
+* **The New Farm Tractor** (a cold, lifeless machine) *also* wears the `HeavyPuller` badge because
+it drags boulders up the hill!
+* Even though a `Horse` and a `Tractor` share zero DNA (no common parent class), Napoleon can shout:
+*"All `HeavyPuller`s, haul this stone!"* and both will get the job done.
+* Better yet, while an animal can only have **one** parent class, it can wear **as many badges
+(interfaces) as fits on its chest!**
+
 :::
 
 ---
 
 ## Key Rules of Interfaces in Kotlin
 
-* You define an interface using the `interface` keyword instead of `class`.
-* **No State (No Backing Fields):** Interfaces cannot store state in memory (they have no `field`s and no constructors). They only define method signatures and abstract properties.
-* **Default Implementations:** Unlike old-school Java, Kotlin interfaces *can* provide default method bodies! If a badge comes with standard instructions, the class doesn't even have to rewrite it unless it wants to.
-* **Open by Default:** Everything inside an interface is automatically `open`—you don't need to write the `open` keyword.
-* **Multiple Implementation:** A class can inherit from only **one** superclass, but it can implement **many** interfaces separated by commas.
+You define an interface using the `interface` keyword instead of `class`.
+* **No State (No Backing Fields):** Interfaces cannot store state in memory
+(they have no `field`s and no constructors). They only define method signatures and abstract properties.
+* **Default Implementations:** Unlike old-school Java, Kotlin interfaces *can* provide
+default method bodies! If a badge comes with standard instructions, the class doesn't even
+have to rewrite it unless it wants to.
+* **Open by Default:** Everything inside an interface is automatically `open`—you don't need to
+write the `open` keyword.
+* **Multiple Implementation:** A class can inherit from only **one** superclass, but it
+can implement **many** interfaces separated by commas.
 
 ---
 
-## 1. Defining and Implementing an Interface
+## Defining and Implementing an Interface
 
 Let's create an official farm duty contract called `SloganChanter`.
-Notice how `singAnthem()` has a default implementation, while `chantSlogan()` is abstract (empty) and **must** be overridden by whoever signs the contract:
+Notice how `singAnthem()` has a default implementation, while `chantSlogan()`
+is abstract (empty) and **must** be overridden by whoever signs the contract:
 
 ```kotlin
 interface SloganChanter {
@@ -53,7 +69,9 @@ interface SloganChanter {
 }
 ```
 
-Now let's have a `Sheep` class implement this interface using a colon `:` (notice there are **no parentheses `()`** after an interface name, because interfaces don't have constructors!):
+Now let's have a `Sheep` class implement this interface using a colon `:`
+(notice there are **no parentheses `()`** after an interface name, because interfaces
+don't have constructors!):
 
 ```kotlin
 class Sheep(val name: String) : SloganChanter {
@@ -76,9 +94,10 @@ fun main() {
 
 ---
 
-## 2. Unrelated Classes Sharing the Same Interface
+## Unrelated Classes Sharing the Same Interface
 
-Here is the real superpower of interfaces: connecting classes that have nothing in common in their family tree.
+Here is the real superpower of interfaces: connecting classes that have nothing in common in
+their family tree.
 
 ```kotlin
 interface HeavyPuller {
@@ -91,7 +110,8 @@ class Workhorse(val name: String) : HeavyPuller {
     override val maxLoadKg: Int = 500
 
     override fun haulBoulders() {
-        println("Horse $name strains every muscle to pull $maxLoadKg kg of stone for the Windmill!")
+        println("Horse $name strains every muscle to pull $maxLoadKg
+                kg of stone for the Windmill!")
     }
 }
 
@@ -100,7 +120,8 @@ class SteamTractor(val model: String) : HeavyPuller {
     override val maxLoadKg: Int = 2000
 
     override fun haulBoulders() {
-        println("Tractor [$model] belches black smoke and drags $maxLoadKg kg of stone up the hill!")
+        println("Tractor [$model] belches black smoke and drags
+                    $maxLoadKg kg of stone up the hill!")
     }
 }
 
@@ -119,9 +140,10 @@ fun main() {
 
 ---
 
-## 3. Combining Inheritance + Multiple Interfaces
+## Combining Inheritance + Multiple Interfaces
 
-An elite Pig on the farm can inherit from a base class (`FarmAnimal`) **and** implement multiple privilege interfaces at the exact same time:
+An elite Pig on the farm can inherit from a base class (`FarmAnimal`) **and**
+implement multiple privilege interfaces at the exact same time:
 
 ```kotlin
 open class FarmAnimal(val name: String)

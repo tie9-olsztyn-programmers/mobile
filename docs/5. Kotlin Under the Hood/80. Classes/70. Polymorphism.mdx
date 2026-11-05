@@ -2,41 +2,35 @@
 title: Polymorphism in Kotlin
 ---
 
-
-
 # Polymorphism in Kotlin: The *Animal Farm* Edition
 
-> **Info: What is Polymorphism?**
->
-> * **Polymorphism** (from Greek: *"many forms"*) is an OOP principle that allows you to treat completely different objects in the exact same way, as long as they share a common identity (a shared base class or interface).
->
-> * When you call a method on such an object, it behaves differently depending on what specific type of object is actually standing in front of you at runtime.
+## What is Polymorphism?
+**Polymorphism** (from Greek: *"many forms"*) is an OOP principle that allows you to treat completely different objects
+in the exact same way, as long as they share a common identity (a shared base class or interface).
 
-> **Note: The Metaphor — The Morning Work Bell**
->
-> * Imagine you are Comrade Napoleon standing on the farmhouse porch with a brass megaphone.
->
-> * Looking out at the misty courtyard, you don't care whether the silhouette in front of you is a regular farm animal, an overworked draft horse, or a pampered pig official.
->
-> * Every single morning, you press the exact same button—you shout: **"Comrade, get to work!"** (`doDailyDuty()`).
->
-> * However, each Comrade reacts to that exact same command in a completely different way:
->
->   * One trudges modestly into the muddy field,
->
->   * Another charges up the hill hauling two tons of limestone, and
->
->   * A third quietly sneaks back into the kitchen to "supervise" a bowl of warm mash.
->
-> **That is Polymorphism:**
->
-> * You call **one single method** (`doDailyDuty()`) on a mixed crowd of objects (`Comrade`, `WorkhorseComrade`, `ElitePigComrade`, ...),
->
-> * And each object executes that order "in its own special way."
+When you call a method on such an object, it behaves differently depending on what specific type of object is actually
+standing in front of you at runtime.
+
+:::note The Metaphor — The Morning Work Bell
+* Imagine you are Comrade Napoleon standing on the farmhouse porch with a brass megaphone.
+* Looking out at the misty courtyard, you don't care whether the silhouette in front of you is a regular farm animal,
+an overworked draft horse, or a pampered pig official.
+* Every single morning, you press the exact same button—you shout: **"Comrade, get to work!"** (`doDailyDuty()`).
+* However, each Comrade reacts to that exact same command in a completely different way:
+    * One trudges modestly into the muddy field,
+    * Another charges up the hill hauling two tons of limestone, and
+    * A third quietly sneaks back into the kitchen to "supervise" a bowl of warm mash.
+
+:::
+
+**That is Polymorphism:**
+* You call **one single method** (`doDailyDuty()`) on a mixed crowd of objects
+(`Comrade`, `WorkhorseComrade`, `ElitePigComrade`, ...),
+* And each object executes that order "in its own special way."
 
 ## Code Example: Sending the Farm to Work
 
-```
+```kotlin
 open class Comrade(val role: String) {
     open fun doDailyDuty() {
         println("A standard $role Comrade heads out to the field for a regular shift.")

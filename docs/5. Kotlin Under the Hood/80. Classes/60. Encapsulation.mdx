@@ -6,38 +6,33 @@ title: Encapsulation in Kotlin
 
 # Encapsulation in Kotlin: The *Animal Farm* Edition
 
-> **Info: Encapsulation**
->
-> * It is one of the core principles of Object-Oriented Programming (OOP).
->
-> * It means hiding the internal working details of an object and restricting direct access to its internal data (just like the Pigs locking the farmhouse doors).
->
-> * Instead of allowing every sheep and duck to poke around and manipulate the class elements "from the outside," you force them to use "controlled service windows" provided by the class itself—namely, public methods and properties.
+:::info Encapsulation**
+- It is one of the core principles of Object-Oriented Programming (OOP).
+- It means hiding the internal working details of an object and restricting direct access to its
+internal data (just like the Pigs locking the farmhouse doors).
+- Instead of allowing every sheep and duck to poke around and manipulate the class elements
+"from the outside," you force them to use "controlled service windows" provided by the class
+itself—namely, public methods and properties.
 
-> **Note: The Metaphor**
->
-> * Imagine you are Boxer the horse operating **The Great Windmill** (or trying to check on Napoleon's private whiskey distillery in the basement).
->
->   * Inside the thick stone walls of the Windmill, there are complex, dangerous mechanisms (heavy grindstones, high-voltage dynamos, fragile gears).
->
->   * You do **not** have direct access to the inside of this machinery—you aren't allowed to stick your hooves into the gears or manually spin the turbine, so you don't accidentally blow up the farm (again).
->
->   * Instead, on the outside wall, there are simple levers and gauges—e.g., a *"Check Turbine Status"* indicator and a *"Pour Cold Water on the Gears"* lever.
->
-> * **That is Encapsulation:**
->
->   * The messy, sensitive internal data and logic are locked safely inside the class (marked as `private`).
->
->   * From the outside, Comrades can only interact with the pre-approved "levers and gauges" (public methods and properties).
+:::
+
+## The Metaphor
+- Imagine you are Boxer the horse operating **The Great Windmill** (or trying to check on Napoleon's private
+whiskey distillery in the basement).
+- Inside the thick stone walls of the Windmill, there are complex, dangerous mechanisms (heavy grindstones,
+high-voltage dynamos, fragile gears).
+- You do **not** have direct access to the inside of this machinery—you aren't allowed to stick your hooves into
+the gears or manually spin the turbine, so you don't accidentally blow up the farm (again).
+- Instead, on the outside wall, there are simple levers and gauges—e.g., a *"Check Turbine Status"*
+indicator and a *"Pour Cold Water on the Gears"* lever.
+
+## That is Encapsulation:
+- The messy, sensitive internal data and logic are locked safely inside the class (marked as `private`).
+- From the outside, Comrades can only interact with the pre-approved "levers and gauges" (public methods and properties).
 
 ## Code Example: `WindmillGenerator`
 
-```
-/**
- * You can edit, run, and share this code at:
- * play.kotlinlang.org
- */
-
+```kotlin
 class WindmillGenerator {
     // This is a PRIVATE property (classified internal machinery inside the stone tower):
     private var gearTemperature: Int = 121

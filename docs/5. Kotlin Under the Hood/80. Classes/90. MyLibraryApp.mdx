@@ -5,9 +5,11 @@ title: MyLibrary App (The Animal Farm Reading Room)
 
 # The *MyLibrary* App: The *Animal Farm* Reading Room Edition
 
-Now that the pigs have taught themselves to read (and Clover has learned the first four letters of the alphabet), we are going to build a simple application to manage the official **Animal Farm Reading Room** (*MyLibrary*).
+Now that the pigs have taught themselves to read (and Clover has learned the first four letters of the alphabet),
+we are going to build a simple application to manage the official **Animal Farm Reading Room** (*MyLibrary*).
 
-Our application brings together everything we have learned—abstract classes, interfaces, data classes, regular classes, inheritance, and polymorphism—and will have the following project structure:
+Our application brings together everything we have learned—abstract classes, interfaces, data classes, regular classes,
+inheritance, and polymorphism—and will have the following project structure:
 
 ```
 library/
@@ -19,12 +21,13 @@ library/
 
 ```
 
-## 1. `LibraryItem` (Abstract Class)
+## `LibraryItem` (Abstract Class)
 
 Represents every item stored in the farmhouse library (a book, a magazine, a pamphlet, etc.).
-Every item **must** have a `title`, a publication `year`, and an `info()` method—but the exact text returned by `info()` will be different depending on the subclass!
+Every item **must** have a `title`, a publication `year`, and an `info()` method—but the exact text
+returned by `info()` will be different depending on the subclass!
 
-```
+```kotlin
 abstract class LibraryItem(
     val title: String,
     val year: Int
@@ -34,12 +37,13 @@ abstract class LibraryItem(
 
 ```
 
-## 2. `Borrowable` (Interface)
+## `Borrowable` (Interface)
 
 Defines the behavior of items that Comrades are allowed to borrow and return to the shelf.
-Not every `LibraryItem` can be taken out of the farmhouse! For example, archival magazines or Farmer Jones's old journals might be "Read-Only on the Premises" so the sheep don't eat the pages.
+Not every `LibraryItem` can be taken out of the farmhouse! For example, archival magazines or Farmer Jones's old
+journals might be "Read-Only on the Premises" so the sheep don't eat the pages.
 
-```
+```kotlin
 interface Borrowable {
     fun borrow()
     fun returnItem()
@@ -47,11 +51,12 @@ interface Borrowable {
 
 ```
 
-## 3. `Book` (Data Class)
+## `Book` (Data Class)
 
-A `Book` is both a `LibraryItem` (it inherits from the abstract class) **and** `Borrowable` (it implements the interface). Because it is a `data class`, Squealer can also easily `.copy()` and censor editions whenever the party line changes!
+A `Book` is both a `LibraryItem` (it inherits from the abstract class) **and** `Borrowable` (it implements the interface).
+Because it is a `data class`, Squealer can also easily `.copy()` and censor editions whenever the party line changes!
 
-```
+```kotlin
 data class Book(
     val author: String,
     val pages: Int,
@@ -75,11 +80,12 @@ data class Book(
 
 ```
 
-## 4. `Magazine` (Regular Class)
+## `Magazine` (Regular Class)
 
-A `Magazine` inherits from `LibraryItem`, so it has a `title`, `year`, and `info()`, plus its own `issue` number. However, notice that it does **not** implement `Borrowable`—magazines stay in the pigs' lounge!
+A `Magazine` inherits from `LibraryItem`, so it has a `title`, `year`, and `info()`, plus its own `issue` number.
+However, notice that it does **not** implement `Borrowable`—magazines stay in the pigs' lounge!
 
-```
+```kotlin
 class Magazine(
     title: String,
     year: Int,
@@ -91,15 +97,16 @@ class Magazine(
 
 ```
 
-## 5. `Main` (Running the Library)
+## `Main` (Running the Library)
 
 Here we see **polymorphism** and smart type-checking (`is` and `as`) in action:
 
 * We store both `Book` and `Magazine` objects inside a single list of `LibraryItem`s.
 
-* Using `if (item is Borrowable)`, Kotlin automatically smart-casts the item so we can call `.borrow()` and `.returnItem()` only on items that actually support borrowing!
+* Using `if (item is Borrowable)`, Kotlin automatically smart-casts the item so we can call `.borrow()`
+and `.returnItem()` only on items that actually support borrowing!
 
-```
+```kotlin
 fun main() {
     val items = listOf(
         Book(

@@ -8,52 +8,50 @@ title: Data Classes in Kotlin
 ## Definition
 
 * It is a special breed of class in Kotlin.
-
-* They are used primarily to **hold data** (like official ration cards, harvest reports, or secret police dossiers in the farmhouse filing cabinet).
-
+* They are used primarily to **hold data** (like official ration cards, harvest reports, or secret police dossiers
+in the farmhouse filing cabinet).
 * Data classes automatically generate essential bureaucratic utility methods behind the scenes, such as:
-
-* `toString()`,
-
-* `equals()`,
-
-* `hashCode()`,
-
-* `copy()`.
+    * `toString()`,
+    * `equals()`,
+    * `hashCode()`,
+    * `copy()`.
 
 Thanks to these built-in methods, it is effortlessly easy to:
-
 * **compare** records (are these two ration cards identical?),
-
 * **display** their contents clearly on the barn wall, and
-
 * **duplicate** objects with minor tweaks (e.g., copying last week's ration report and slightly reducing the oats).
 
-`data class` is especially useful when you need classes representing pure data models—for example, when working with databases, APIs, or Squealer's statistical archives.
+::tip
+`data class` is especially useful when you need classes representing pure data models—for example,
+when working with databases, APIs, or Squealer's statistical archives.
 
-> **Tip: What is a Hash?**
->
-> * In programming, a **hash** (or hash code) is a **numeric value** (an integer) that acts like an official ink stamp ID number.
->
-> * It is calculated mathematically based on the actual contents of the object (the properties inside the class) and is used for lightning-fast:
->
->   * comparison,
->
->   * storage, and
->
->   * lookup of objects inside collections like:
->
->     * **hash tables** (`HashMap`), or
->
->     * **sets** (`HashSet`).
->
-> In Kotlin, just like in many other programming languages, the `hashCode()` method generates this numeric fingerprint for an object. For a `data class`, two objects with the exact same data are guaranteed to produce the exact same hash stamp!
+:::
+
+
+:::note What is a Hash?
+* In programming, a **hash** (or hash code) is a **numeric value** (an integer) that acts like an official
+ink stamp ID number.
+* It is calculated mathematically based on the actual contents of the object (the properties inside the class)
+and is used for lightning-fast:
+    * comparison,
+    * storage, and
+    * lookup of objects inside collections like:
+        * **hash tables** (`HashMap`), or
+        * **sets** (`HashSet`).
+
+
+In Kotlin, just like in many other programming languages, the `hashCode()` method generates this
+numeric fingerprint for an object. For a `data class`, two objects with the exact same data are guaranteed
+to produce the exact same hash stamp!
+
+:::
 
 ## Creating a Data Class
 
 Data classes are defined by placing the `data` keyword right before the `class` declaration.
 
-They **must** have at least one parameter in their primary constructor (because an empty ration card with no fields makes no sense, even to the sheep):
+They **must** have at least one parameter in their primary constructor (because an empty ration card with no fields
+makes no sense, even to the sheep):
 
 ```
 data class RationCard(val comradeName: String, val dailyApples: Int)
@@ -62,9 +60,10 @@ data class RationCard(val comradeName: String, val dailyApples: Int)
 
 ## Automatically Generated Methods (`data class` vs. Regular `class`)
 
-Let's see what happens when Squealer compares two official `data class` Ration Cards versus two regular `class` Comrade objects:
+Let's see what happens when Squealer compares two official `data class` Ration Cards versus two regular `class`
+Comrade objects:
 
-```
+```kotlin
 // Data class — an official bureaucratic record
 data class RationCard(val comradeName: String, val dailyApples: Int)
 
@@ -108,9 +107,10 @@ fun main() {
 
 ## Overriding Default Generated Methods
 
-Even though Kotlin automatically generates `toString()`, `equals()`, and `hashCode()` for a `data class`, you can still override them yourself if Napoleon demands a more dramatic printout format:
+Even though Kotlin automatically generates `toString()`, `equals()`, and `hashCode()` for a `data class`,
+you can still override them yourself if Napoleon demands a more dramatic printout format:
 
-```
+```kotlin
 data class RationCard(val comradeName: String, val dailyApples: Int) {
     override fun toString(): String {
         return "OFFICIAL DECREE — Comrade: $comradeName | Approved Apple Ration: $dailyApples"

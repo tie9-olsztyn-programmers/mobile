@@ -164,7 +164,9 @@ fun main() {
     napoleon.introduceSelf() // Prints: My glorious title has not been invented by the committee yet.
 
     napoleon.bestowTitle("Father of All Animals, Terror of Mankind")
-    napoleon.introduceSelf() // Prints: Bow before me, Comrades! My title is: Father of All Animals, Terror of Mankind
+
+    // Prints: Bow before me, Comrades! My title is: Father of All Animals, Terror of Mankind
+    napoleon.introduceSelf()
 }
 
 ```
@@ -176,7 +178,8 @@ using `::propertyName.isInitialized`.
 - This operator is used when you want to talk about the *concept* or *slot* of a property/function
 itself, rather than immediately grabbing its current value.
 - It allows you to treat functions and properties like portable objects
-(for example, passing them around as arguments to higher-order functions, like a clipboard passed between pig inspectors).
+(for example, passing them around as arguments to higher-order functions,
+like a clipboard passed between pig inspectors).
 
 ```kotlin
 class Comrade(val name: String, val age: Int)
