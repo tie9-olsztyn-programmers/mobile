@@ -1,0 +1,248 @@
+---
+title: Excersics
+---
+
+## Lab 2: Practice Challenges
+
+Test your understanding of `StateFlow`, immutability, `.update {}`, and Unidirectional Data Flow (UDF) with these three short exercises.
+
+---
+
+### Exercise 1: Fix the Silent UI (The `MutableList` Trap)
+
+A junior developer built a `ShoppingCartVault`, but the console UI **never redraws** when items are added—and worse, the UI can accidentally wipe the cart directly!
+
+Run this broken code mentally (or in your IDE), spot **both** architectural mistakes, and fix `ShoppingCartVault` so the UI updates properly and cannot mutate the cart directly.
+
+```kotlin
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlin.time.Duration.Companion.seconds
+
+class ShoppingCartVault {
+    // 🐛 Bug 1 & Bug 2 live right here!
+    val cartItems = MutableStateFlow(mutableListOf<String>())
+
+    fun addItem(item: String) {
+        if (item.isBlank()) return
+        cartItems.value.add(item)
+    }
+}
+
+fun main() = runBlocking {
+    val cart = ShoppingCartVault()
+
+    val uiJob = launch {
+        cart.cartItems.collect { items ->
+            println("🛒 Cart UI updated (${items.size}): $items")
+        }
+    }
+
+    delay(1.seconds)
+    cart.addItem("Milk")
+    delay(1.seconds)
+    cart.addItem("Bread")
+    delay(1.seconds)
+
+    // This line should NOT compile once your fix is complete!
+    // cart.cartItems.value = mutableListOf()
+
+    uiJob.cancel()
+}
+```
+
+**Expected Console Output (after fixing):**
+```text
+🛒 Cart UI updated (0): []
+🛒 Cart UI updated (1): [Milk]
+🛒 Cart UI updated (2): [Milk, Bread]
+```
+
+<details>
+<summary>✅ Check Solution</summary>
+
+Two fixes are required:
+1. **Encapsulation:** Make `_cartItems` `private` and expose a read-only `StateFlow<List<String>>` using `.asStateFlow()`.
+2. **Immutability + `.update {}`:** Replace `mutableListOf()` with an immutable `emptyList()`, and create a new list inside `_cartItems.update { ... }`. Mutating the same `MutableList` in place meant `StateFlow` compared the list reference to itself and saw no change.
+
+```kotlin
+class ShoppingCartVault {
+    private val _cartItems = MutableStateFlow<List<String>>(emptyList())
+    val cartItems: StateFlow<List<String>> = _cartItems.asStateFlow()
+
+    fun addItem(item: String) {
+        if (item.isBlank()) return
+        _cartItems.update { currentList -> currentList + item }
+    }
+}
+```
+</details>
+
+---
+
+### Exercise 2: Extend `ClassroomVault` (Check-Out & Reset)
+
+Take your `ClassroomVault` from Lab 1 and add two new event functions:
+1. `checkOutStudent(name: String)` — removes the student from the list using `.update {}` and Kotlin's immutable minus operator (`currentList - name`).
+2. `clearClassroom()` — resets the list back to `emptyList()`.
+
+Then run this test script in `main()` and predict **exactly how many times** `📱 Screen updated:` will print:
+
+```kotlin
+fun main() = runBlocking {
+    val vault = ClassroomVault()
+
+    val uiJob = launch {
+        vault.presentStudents.collect { students ->
+            println("📱 Screen updated: $students")
+        }
+    }
+
+    delay(1.seconds)
+    vault.checkInStudent("Alice")
+    delay(1.seconds)
+    vault.checkInStudent("Bob")
+    delay(1.seconds)
+    vault.checkOutStudent("Zoe")   // Zoe is not in the room!
+    delay(1.seconds)
+    vault.checkOutStudent("Alice")
+    delay(1.seconds)
+    vault.clearClassroom()
+    delay(1.seconds)
+    vault.clearClassroom()         // Already empty!
+    delay(1.seconds)
+
+    uiJob.cancel()
+}
+```
+
+:::info Think Before Running
+Why don't `checkOutStudent("Zoe")` and the second `clearClassroom()` trigger a screen redraw?
+:::
+
+<details>
+<summary>✅ Check Solution</summary>
+
+```kotlin
+class ClassroomVault {
+    private val _presentStudents = MutableStateFlow<List<String>>(emptyList())
+    val presentStudents: StateFlow<List<String>> = _presentStudents.asStateFlow()
+
+    fun checkInStudent(name: String) {
+        if (name.isBlank()) return
+        _presentStudents.update { currentList ->
+            if (name in currentList) currentList else currentList + name
+        }
+    }
+
+    fun checkOutStudent(name: String) {
+        _presentStudents.update { currentList -> currentList - name }
+    }
+
+    fun clearClassroom() {
+        _presentStudents.update { emptyList() }
+    }
+}
+```
+
+**Console Output (5 prints total, not 7):**
+```text
+📱 Screen updated: []
+📱 Screen updated: [Alice]
+📱 Screen updated: [Alice, Bob]
+📱 Screen updated: [Bob]
+📱 Screen updated: []
+```
+
+**Why?** `StateFlow` checks structural equality (`==`). Removing `"Zoe"` from `["Alice", "Bob"]` still equals `["Alice", "Bob"]`, and clearing an already empty list still equals `[]`. In both cases, `StateFlow` silently drops the duplicate redraw!
+</details>
+
+---
+
+### Exercise 3: Code Review — Spot 3 Reactive & UDF Bugs
+
+Below is a Jetpack Compose screen written by a teammate. It has **3 classic reactive UI mistakes** that break either Compose or Unidirectional Data Flow. Find all 3 and explain how to fix each one.
+
+```kotlin
+@Composable
+fun ClassroomCheckInScreen(
+    viewModel: ClassroomViewModel
+) {
+    // Look closely at how UI state is stored...
+    var textFieldValue = ""
+
+    // Look closely at how StateFlow is read...
+    var studentsList = emptyList<String>()
+    viewModel.presentStudents.collect { studentsList = it }
+
+    Column {
+        TextField(
+            value = textFieldValue,
+            onValueChange = { textFieldValue = it }
+        )
+
+        Button(onClick = {
+            viewModel.checkInStudent(textFieldValue)
+            textFieldValue = ""
+        }) {
+            Text("Check In")
+        }
+
+        // Look closely at how the "Clear" button works...
+        Button(onClick = {
+            viewModel.presentStudents.value = emptyList()
+        }) {
+            Text("Clear All")
+        }
+
+        Text("Present: $studentsList")
+    }
+}
+```
+
+<details>
+<summary>✅ Check Solution</summary>
+
+1. **Plain `var` instead of `mutableStateOf`:** `var textFieldValue = ""` is just a regular photograph—Compose does not observe it, so typing in the `TextField` will never update what appears on screen.
+   * **Fix:** `var textFieldValue by remember { mutableStateOf("") }`
+2. **Calling `.collect {}` inside a `@Composable`:** `.collect` is a `suspend` function (won't even compile here!) and doesn't notify Compose to recompose.
+   * **Fix:** `val studentsList by viewModel.presentStudents.collectAsState()` (or `collectAsStateWithLifecycle()` in production Android).
+3. **Breaking UDF & Encapsulation:** The "Clear All" button tries to overwrite `viewModel.presentStudents.value` directly from the UI. In UDF, the UI can only send **events up**, never mutate state directly.
+   * **Fix:** Call an event function on the ViewModel: `viewModel.clearClassroom()`.
+
+```kotlin
+@Composable
+fun ClassroomCheckInScreen(
+    viewModel: ClassroomViewModel
+) {
+    var textFieldValue by remember { mutableStateOf("") }
+    val studentsList by viewModel.presentStudents.collectAsState()
+
+    Column {
+        TextField(
+            value = textFieldValue,
+            onValueChange = { textFieldValue = it }
+        )
+
+        Button(onClick = {
+            viewModel.checkInStudent(textFieldValue)
+            textFieldValue = ""
+        }) {
+            Text("Check In")
+        }
+
+        Button(onClick = {
+            viewModel.clearClassroom() // Event flows UP!
+        }) {
+            Text("Clear All")
+        }
+
+        Text("Present: $studentsList")
+    }
+}
+```
+</details>
+
+
+
+

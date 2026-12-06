@@ -1,0 +1,326 @@
+---
+title: Clean UI & Side Effects
+sidebar_label: Clean UI & Side Effects
+---
+
+# Clean UI & Side Effects: `@Preview` and `LaunchedEffect`
+
+Our **Classroom Check-In** app now handles search, deleting items, and Voldemort-induced network crashes. Before we build our final multi-screen project, there are **two classic traps** that hit almost every Compose developer on day one of building their own app:
+
+1. **The Broken `@Preview`:** You try to preview `ClassroomCheckInScreen` in Android Studio, and the Preview panel explodes because it doesn't know how to create a `ClassroomViewModel`.
+2. **The Recomposition Trap:** You try to load initial data—or pop up a Material 3 `Snackbar`—inside a `@Composable`, and accidentally trigger an infinite loop of network calls.
+
+Today, we defuse both traps in 15 minutes flat.
+
+---
+
+## Part 1: Unlocking `@Preview` (State Hoisting)
+
+Right now, `ClassroomCheckInScreen` takes `viewModel: ClassroomViewModel = viewModel()` as a parameter.
+The moment you add `@Preview` above it, Android Studio refuses to render it. Why? Because the Layout Preview is just a lightweight drawing engine—it doesn't boot an Android `Activity`, a `ViewModelStore`, or `viewModelScope`.
+
+### The Fix: Split into a "Route" and a "Screen"
+**Real-world Metaphor:** *The Wall Outlet (`Route`) vs. The TV (`Screen`).*
+
+Your TV doesn't care if electricity comes from a nuclear power plant, a solar panel, or a test battery—it just displays whatever picture you feed into its HDMI port.
+
+In Jetpack Compose, we split every screen into two layers:
+- **Stateful Route (`ClassroomCheckInRoute`):** The thin "Wall Outlet" that grabs `viewModel()`, calls `collectAsStateWithLifecycle()`, and wires events to ViewModel functions.
+- **Stateless Screen (`ClassroomCheckInScreen`):** The pure "TV" that only accepts a read-only `ClassroomState` snapshot (flowing **down**) and plain Kotlin lambdas (flowing **up**). Zero `ViewModel`, zero `NavController`!
+
+```kotlin
+// 1. STATEFUL ROUTE (The Wall Outlet — connects ViewModel to UI)
+@Composable
+fun ClassroomCheckInRoute(
+    viewModel: ClassroomViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    ClassroomCheckInScreen(
+        state = state,
+        onNameChange = viewModel::updateName,
+        onCheckIn = viewModel::checkInStudent,
+        onSearchChange = viewModel::updateSearchQuery,
+        onRemoveStudent = viewModel::removeStudent,
+        onDismissError = viewModel::dismissError
+    )
+}
+
+// 2. STATELESS SCREEN (The Pure TV — knows NOTHING about ViewModels!)
+@Composable
+fun ClassroomCheckInScreen(
+    state: ClassroomState,
+    onNameChange: (String) -> Unit,
+    onCheckIn: () -> Unit,
+    onSearchChange: (String) -> Unit,
+    onRemoveStudent: (String) -> Unit,
+    onDismissError: () -> Unit
+) {
+    // Inside your UI, simply call the lambdas instead of viewModel.something():
+    //   onValueChange = onNameChange
+    //   onClick = onCheckIn
+    //   onClick = { onRemoveStudent(student) }
+}
+```
+
+:::tip Look What You Just Unlocked: Instant Multi-State Previews!
+Because `ClassroomCheckInScreen` only needs a plain `ClassroomState` data class, you can preview **any** edge case right inside Android Studio—without running the emulator once!
+
+```kotlin
+@Preview(name = "Populated Class", showBackground = true)
+@Composable
+private fun ClassroomPopulatedPreview() {
+    MaterialTheme {
+        ClassroomCheckInScreen(
+            state = ClassroomState(
+                studentName = "Charlie",
+                presentStudents = listOf("Alice", "Bob")
+            ),
+            onNameChange = {},
+            onCheckIn = {},
+            onSearchChange = {},
+            onRemoveStudent = {},
+            onDismissError = {}
+        )
+    }
+}
+
+@Preview(name = "Saving State", showBackground = true)
+@Composable
+private fun ClassroomSavingPreview() {
+    MaterialTheme {
+        ClassroomCheckInScreen(
+            state = ClassroomState(
+                studentName = "Diana",
+                presentStudents = listOf("Alice", "Bob"),
+                isSaving = true
+            ),
+            onNameChange = {},
+            onCheckIn = {},
+            onSearchChange = {},
+            onRemoveStudent = {},
+            onDismissError = {}
+        )
+    }
+}
+```
+:::
+
+---
+
+## Part 2: The Recomposition Trap (Side Effects)
+
+Remember how Jetpack Compose works: **a `@Composable` function can re-run (recompose) dozens of times per second**—every time the user types a single letter, scrolls a list, or triggers an animation.
+
+**Real-world Metaphor:** *The Hyperactive Painter.*
+Think of a `@Composable` function as a painter who repaints the entire canvas every time a single pixel changes. That's great for painting—unless you put *"order a pizza"* inside their painting instructions. Type `"Alice"` (5 letters), and you suddenly have **5 pizzas** showing up at your door!
+
+Look at this classic beginner disaster:
+
+```kotlin
+@Composable
+fun ClassroomCheckInRoute(viewModel: ClassroomViewModel = viewModel()) {
+    // ❌ DISASTER! Runs on EVERY recomposition (every single keystroke!)
+    viewModel.loadInitialRoster()
+
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // ...
+}
+```
+
+Calling `viewModel.loadInitialRoster()` directly inside a `@Composable` body creates a **Side Effect**—an action that escapes the UI and mutates external state or triggers network/database calls over and over again.
+
+### Rule #1: Load Startup Data in the ViewModel's `init { ... }`
+If you want to fetch data **once** when a screen first opens, **never** trigger it from the UI. Put it inside the `ViewModel`'s `init` block!
+
+```kotlin
+class ClassroomViewModel : ViewModel() {
+    private val _uiState = MutableStateFlow(ClassroomState())
+    val uiState: StateFlow<ClassroomState> = _uiState.asStateFlow()
+
+    // ✅ Runs ONCE when the Vault is created — survives screen rotations too!
+    init {
+        loadInitialRoster()
+    }
+
+    private fun loadInitialRoster() {
+        viewModelScope.launch {
+            val savedStudents = fetchRosterFromCloud()
+            _uiState.update { it.copy(presentStudents = savedStudents) }
+        }
+    }
+}
+```
+
+Because `ViewModel` survives screen rotation, `init` runs **exactly once**—not on every keystroke, and not even when you tilt the phone!
+
+---
+
+## Part 3: `LaunchedEffect` (Upgrading Our Error Banner to a `Snackbar`)
+
+What if the **UI itself** genuinely needs to run a `suspend` function in response to a state change?
+
+A classic example: instead of a permanent red Card banner, we want to slide up a sleek Material 3 **`Snackbar`** whenever `state.errorMessage` appears.
+
+There's a catch: `snackbarHostState.showSnackbar(message)` is a **`suspend` function** (remember our Coroutines lesson!). You can't call it directly inside `@Composable`, and you definitely don't want it firing again on every recomposition.
+
+Enter **`LaunchedEffect(key)`**:
+- It launches a coroutine tied safely to the Composable's lifecycle.
+- It runs **only when its `key` changes** (e.g., when `state.errorMessage` changes from `null` to `"Cloud Server panicked!"`).
+- If the user leaves the screen while the Snackbar is showing, Compose **automatically cancels** it—Structured Concurrency at work!
+
+```kotlin
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun ClassroomCheckInScreen(
+    state: ClassroomState,
+    onNameChange: (String) -> Unit,
+    onCheckIn: () -> Unit,
+    onSearchChange: (String) -> Unit,
+    onRemoveStudent: (String) -> Unit,
+    onDismissError: () -> Unit
+) {
+    // 1. Remembers the controller that queues and displays Snackbars
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // 2. Runs ONLY when state.errorMessage changes!
+    LaunchedEffect(state.errorMessage) {
+        val error = state.errorMessage
+        if (error != null) {
+            // Suspends while the Snackbar is visible on screen
+            snackbarHostState.showSnackbar(
+                message = error,
+                duration = SnackbarDuration.Short
+            )
+            // Tell the ViewModel we've shown the error (Events flow UP!)
+            // Without this, rotating the phone would show the same Snackbar again!
+            onDismissError()
+        }
+    }
+
+    // 3. Scaffold provides the built-in slot for the Snackbar at the bottom
+    Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            val counterText = if (state.searchQuery.isBlank()) {
+                "Students Present: ${state.presentStudents.size}"
+            } else {
+                "Showing ${state.filteredStudents.size} of ${state.presentStudents.size} students"
+            }
+
+            Text(text = counterText, style = MaterialTheme.typography.headlineSmall)
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = state.studentName,
+                onValueChange = onNameChange,
+                label = { Text("Enter student name (try 'Voldemort'!)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = onCheckIn,
+                enabled = !state.isSaving,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (state.isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Check In")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = onSearchChange,
+                label = { Text("Search present students...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(
+                    items = state.filteredStudents,
+                    key = { student -> student }
+                ) { student ->
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        elevation = CardDefaults.cardElevation(2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(text = student, style = MaterialTheme.typography.bodyLarge)
+                            IconButton(onClick = { onRemoveStudent(student) }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Remove $student",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+:::warning Why `onDismissError()` Inside `LaunchedEffect` Is Essential
+Try commenting out `onDismissError()`, trigger the `"Voldemort"` error, wait for the Snackbar to disappear, and **rotate your phone**.
+
+Because `state.errorMessage` is still holding `"Cloud Server panicked!"` inside the Vault, the brand-new rotated screen runs `LaunchedEffect` again and replays the exact same Snackbar! Calling `onDismissError()` right after `showSnackbar()` completes marks the error as **consumed**—keeping your UI 100% UDF-compliant.
+:::
+
+---
+
+## Summary Cheat Sheet
+
+| Situation | Wrong Way ❌ | Right Way ✅ |
+| :--- | :--- | :--- |
+| **Making `@Preview` work** | Pass `ViewModel` directly into the Screen Composable. | Split into a **Stateful Route** + **Stateless Screen** (State Hoisting). |
+| **Loading data on screen launch** | Call `viewModel.loadData()` directly inside `@Composable`. | Call `loadData()` inside the `ViewModel`'s **`init { ... }`** block. |
+| **Showing a `Snackbar` on state change** | Call `showSnackbar()` directly in UI or forget to clear the error. | Run it inside **`LaunchedEffect(state.errorMessage)`** and call `onDismissError()` afterward. |
+
+:::note Ready for the Final Boss!
+You now have every single tool in the Reactive UI toolkit: `StateFlow`, Coroutines, `ViewModel`, `UiState`, State Hoisting, `@Preview`, and `LaunchedEffect`.
+
+In our final lesson of this module—the **GreenThumb Project**—you'll put on your Software Developer hat and apply these stateless screen patterns to build a complete **multi-screen app with Jetpack Navigation Compose**.
+:::

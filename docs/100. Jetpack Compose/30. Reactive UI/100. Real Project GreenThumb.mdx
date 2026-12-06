@@ -1,0 +1,499 @@
+---
+title: Real-World Project (Navigation)
+sidebar_label: GreenThumb Project
+---
+
+# Real-World Simulation: Building with Navigation
+
+Until now, we have handed you finished code and dissected how it works (**Top-Down**).
+Today, we flip the script. You are no longer just a student; you are a Software Developer.
+
+We will simulate a real-world workflow (**Bottom-Up**): start with a client's brief, map out user journeys, design the architecture, and then write the code step by step.
+This capstone project also introduces the final piece of our Reactive UI architecture: **Jetpack Navigation Compose**—while putting **State Hoisting**, **`@Preview`**, and **Unidirectional Data Flow (UDF)** to the ultimate test.
+
+---
+
+## Phase 1: The Client Brief (Requirements)
+
+**Client:** "GreenThumb Automations"
+**Project:** A companion mobile app for their new IoT soil moisture sensor.
+
+**The Requirements:**
+1. **Welcome Screen:** Displays a welcome header, a live preview of the last recorded soil status (so the user knows at a glance if their plants are crying for water), and a **"Start Monitoring"** button.
+2. **Dashboard Screen:** Clicking the button opens the Dashboard, where the user can inspect and adjust the moisture level (simulated with a `Slider` for now) and navigate back.
+3. **Data Persistence Across Screens:** If the user drags the moisture to **80%** on the Dashboard, goes *back* to the Welcome Screen, and opens the Dashboard again, the moisture must still read **80%**—and the Welcome Screen should reflect **80%** too.
+4. **Bulletproof Navigation & Rotation:** Pressing the Android system Back button or rotating the phone must never reset the sensor value or crash the app.
+
+---
+
+## Phase 1.5: The Use Cases (User Journey)
+
+Before writing code, professional developers write **Use Cases**—step-by-step scenarios showing how a real person interacts with the app. They immediately expose where data *must* live.
+
+### Use Case 1: The Happy Path (First Launch)
+- **Actor:** User
+- **Scenario:**
+  1. The user opens the app and sees the **Welcome Screen** showing the default **50% (Optimal Moisture)**.
+  2. The user taps **"Start Monitoring"**.
+  3. The app navigates to the **Dashboard Screen**.
+  4. The slider starts at **50%**.
+
+### Use Case 2: Data Persistence & Sharing (The Core Requirement)
+- **Actor:** User
+- **Scenario:**
+  1. On the **Dashboard Screen**, the user drags the slider to **80%**.
+  2. The user presses the on-screen **"Back to Home"** button (or the Android system **Back Button**).
+  3. The **Welcome Screen** reappears and immediately displays **80% (Overwatered)**.
+  4. The user taps **"Start Monitoring"** again—the **Dashboard Screen** still shows **80%** (not the default 50%).
+
+### Use Case 3: The Rotation Test (The Bulletproof Vault)
+- **Actor:** User / Environment
+- **Scenario:**
+  1. While on the **Dashboard Screen**, the user rotates the phone to landscape mode.
+  2. Android destroys and recreates the Activity and UI.
+  3. The slider stays exactly at **80%** with zero resets or crashes.
+
+:::tip Why Write Use Cases First?
+Look at *Use Case 2* and *Use Case 3*. They prove that `DashboardScreen` **cannot** own the moisture data.
+In Jetpack Compose Navigation, every screen gets its own entry on the **Back Stack** (`NavBackStackEntry`). The instant you press Back to leave the Dashboard, that entry is popped off the stack and any local state—or local `ViewModel`—inside it is **destroyed**.
+
+Therefore, our Vault *must* live **above** the individual screens as a **Shared ViewModel**.
+:::
+
+---
+
+## Phase 2: The Architecture Design
+
+In Jetpack Compose, navigating between screens does not launch new Activities—it swaps which `@Composable` function is currently standing on stage.
+
+To keep our architecture clean and obey **UDF**, we combine two rules:
+1. **Shared Vault above `NavHost`:** `SensorViewModel` is created at the top of our app so it survives both screen rotations and screen-to-screen navigation.
+2. **Stateless Screens (No `NavController` inside Screens!):** Neither `WelcomeScreen` nor `DashboardScreen` touches `NavController` or `ViewModel` directly. They receive a read-only `SensorUiState` snapshot flowing **down**, and send simple **navigation/action lambdas** flowing **up**.
+
+```mermaid
+graph TD
+    classDef vm fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#000
+    classDef ui fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#000
+    classDef nav fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#000
+
+    VM["⚙️ Shared ViewModel<br/>(The Vault: SensorUiState)"]:::vm
+    Nav["🧭 NavHost<br/>(The Traffic Controller)"]:::nav
+    ScreenA["📱 WelcomeScreen<br/>(Stateless UI)"]:::ui
+    ScreenB["📱 DashboardScreen<br/>(Stateless UI)"]:::ui
+
+    VM -->|StateFlow down| ScreenA
+    VM -->|StateFlow down| ScreenB
+    Nav -->|Displays| ScreenA
+    Nav -->|Displays| ScreenB
+    ScreenA -.->|onStartMonitoring lambda UP| Nav
+    ScreenB -.->|onNavigateBack lambda UP| Nav
+    ScreenB -.->|onMoistureChange lambda UP| VM
+```
+
+---
+
+## Phase 3: Implementation Step-by-Step
+
+:::info Dependencies (Gradle Version Catalogs)
+Add Navigation Compose and Lifecycle Compose using the modern TOML catalog approach.
+
+**1. Open `gradle/libs.versions.toml`** and add the versions and library aliases:
+
+```toml
+[versions]
+navigationCompose = "2.8.9" # or latest stable version
+lifecycleCompose = "2.8.7"  # or latest stable version
+
+[libraries]
+androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleCompose" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleCompose" }
+```
+
+**2. Open `build.gradle.kts` (Module `:app`)**, add them inside `dependencies { ... }`, and click **Sync Now**:
+
+```kotlin
+dependencies {
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+}
+```
+:::
+
+:::tip The TOML "Phonebook" Metaphor
+A `.toml` file (Gradle Version Catalog) is your project's **phonebook for libraries**.
+
+Instead of memorizing and typing a raw "phone number" (like `"2.8.9"`) in five different Gradle files, you save it **once** in `libs.versions.toml` and give it a friendly nickname (an alias):
+- **Without `.toml` (The Old Way):** Version numbers are hardcoded everywhere. Updating a library turns into a scavenger hunt across your entire project.
+- **With `.toml` (The Modern Way):** In `build.gradle.kts`, you simply dial the nickname (`libs.androidx.navigation.compose`). When an update drops, you edit the digits in exactly **one place**—the phonebook—and the whole project upgrades cleanly.
+:::
+
+---
+
+### Step 1: The Routes (Screen Addresses)
+
+First, let's define the "addresses" for our screens in `Screen.kt`:
+
+```kotlin
+sealed class Screen(val route: String) {
+    data object Welcome : Screen("welcome")
+    data object Dashboard : Screen("dashboard")
+}
+```
+
+:::note Heads-Up for Production Apps: Type-Safe Routes
+Using a `sealed class` with string routes is clean and requires zero extra plugins while learning. Once you add Kotlin Serialization (`@Serializable`) in larger projects, Navigation Compose 2.8+ lets you navigate directly with `@Serializable data object Welcome`—making route typos literally impossible at compile time!
+:::
+
+---
+
+### Step 2: The Organized Binder & Shared Vault (`SensorViewModel.kt`)
+
+Just like in our Classroom app, we group our screen data into an immutable **Organized Binder** (`SensorUiState`) with a computed status label, and guard it inside `SensorViewModel`:
+
+```kotlin
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+// The Organized Binder (Immutable UI State + Derived Status)
+data class SensorUiState(
+    val moisture: Float = 50f // Default 50%
+) {
+    val statusLabel: String
+        get() = when {
+            moisture < 30f -> "🌵 Too Dry — Water Needed!"
+            moisture <= 70f -> "🌿 Optimal Moisture"
+            else -> "💧 Overwatered — Check Drainage!"
+        }
+}
+
+// The Shared Vault
+class SensorViewModel : ViewModel() {
+    private val _uiState = MutableStateFlow(SensorUiState())
+    val uiState: StateFlow<SensorUiState> = _uiState.asStateFlow()
+
+    fun setMoisture(newValue: Float) {
+        _uiState.update { currentState ->
+            // Validation inside the Vault: moisture can never escape 0..100%!
+            currentState.copy(moisture = newValue.coerceIn(0f, 100f))
+        }
+    }
+}
+```
+
+---
+
+### Step 3: Stateless Screens + Working `@Preview`
+
+Notice what is **missing** from the parameters of both screens below: **no `NavController` and no `ViewModel`!**
+
+By passing only `state: SensorUiState` (down) and plain lambdas like `onStartMonitoring: () -> Unit` (up), both screens become **pure, stateless UI components**.
+
+#### Create `WelcomeScreen.kt`:
+
+```kotlin
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun WelcomeScreen(
+    state: SensorUiState,
+    onStartMonitoring: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Welcome to GreenThumb",
+            style = MaterialTheme.typography.headlineMedium
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Live proof that the Shared Vault shares data across screens!
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
+            )
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Last Reading: ${state.moisture.toInt()}%",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = state.statusLabel,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Event flows UP — WelcomeScreen has no idea HOW navigation works!
+        Button(onClick = onStartMonitoring) {
+            Text("Start Monitoring")
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun WelcomeScreenPreview() {
+    MaterialTheme {
+        WelcomeScreen(
+            state = SensorUiState(moisture = 80f),
+            onStartMonitoring = {}
+        )
+    }
+}
+```
+
+#### Create `DashboardScreen.kt`:
+
+```kotlin
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun DashboardScreen(
+    state: SensorUiState,
+    onMoistureChange: (Float) -> Unit,
+    onNavigateBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Soil Moisture: ${state.moisture.toInt()}%",
+            style = MaterialTheme.typography.headlineSmall
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = state.statusLabel,
+            style = MaterialTheme.typography.titleMedium
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Slider(
+            value = state.moisture,
+            onValueChange = onMoistureChange, // Event flows UP with a Float passenger
+            valueRange = 0f..100f
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        OutlinedButton(onClick = onNavigateBack) {
+            Text("Back to Home")
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun DashboardScreenPreview() {
+    MaterialTheme {
+        DashboardScreen(
+            state = SensorUiState(moisture = 22f),
+            onMoistureChange = {},
+            onNavigateBack = {}
+        )
+    }
+}
+```
+
+:::tip Superpower Unlocked: Why `@Preview` Suddenly Works!
+Ever tried putting `@Preview` on a Composable that accepts a `ViewModel` or `NavController`? Android Studio panics—the preview renderer cannot spin up a real Android `ViewModelStore` or navigation engine.
+
+Because we used **State Hoisting** (passing `SensorUiState` + lambdas instead of `ViewModel` and `NavController`), you can now preview **any** state in 2 seconds—dry soil (`22f`), overwatered (`80f`), or optimal (`50f`)—without even booting the emulator!
+:::
+
+---
+
+### Step 4: The Traffic Controller (`GreenThumbApp.kt`)
+
+Now we wire everything together at the top level. `GreenThumbApp` owns the `NavController` and the **Shared Vault** (`SensorViewModel`), and plugs our stateless screens into the `NavHost`:
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+
+@Composable
+fun GreenThumbApp(modifier: Modifier = Modifier) {
+    // 1. Create the Traffic Controller
+    val navController = rememberNavController()
+
+    // 2. Create the Shared Vault ABOVE the NavHost
+    // Because it lives here, it outlives navigation between Welcome and Dashboard!
+    val sharedViewModel: SensorViewModel = viewModel()
+
+    // 3. Set up the Navigation Map
+    NavHost(
+        navController = navController,
+        startDestination = Screen.Welcome.route,
+        modifier = modifier
+    ) {
+        // Route A -> Welcome Screen
+        composable(route = Screen.Welcome.route) {
+            val uiState by sharedViewModel.uiState.collectAsStateWithLifecycle()
+
+            WelcomeScreen(
+                state = uiState,
+                onStartMonitoring = {
+                    navController.navigate(Screen.Dashboard.route)
+                }
+            )
+        }
+
+        // Route B -> Dashboard Screen
+        composable(route = Screen.Dashboard.route) {
+            val uiState by sharedViewModel.uiState.collectAsStateWithLifecycle()
+
+            DashboardScreen(
+                state = uiState,
+                onMoistureChange = { newValue ->
+                    sharedViewModel.setMoisture(newValue)
+                },
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+    }
+}
+```
+
+---
+
+### Step 5: Hooking into `MainActivity.kt`
+
+Finally, plug `GreenThumbApp` into your `MainActivity`'s `Scaffold` so it respects the phone's status bar, camera notch, and bottom navigation bar (`innerPadding`):
+
+```kotlin
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.Modifier
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            MaterialTheme {
+                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                    GreenThumbApp(
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                }
+            }
+        }
+    }
+}
+```
+
+---
+
+## Deep Dive: Decoding the Navigation Hub
+
+`GreenThumbApp` is the traffic controller of your entire application. It doesn't draw buttons or sliders itself; instead, it decides **which screen stands on stage** and **how state and navigation events flow** between them.
+
+**Click on any line below to reveal its internal machinery:**
+
+<details>
+<summary><strong>1. <code>val navController = rememberNavController()</code></strong></summary>
+
+- **What is it?** Creates the central engine of Jetpack Navigation Compose and remembers it across recompositions and rotations.
+- **Why do we need it?** It maintains the **Back Stack** (the history of screens the user has visited). When the user taps our **"Back to Home"** button (`popBackStack()`) or presses the physical/gesture Android Back button, `NavController` knows exactly which screen to return to.
+- **The Metaphor:** The **GPS & Steering Wheel** of your app—it knows where you are and remembers the exact trail back home.
+
+</details>
+
+<details>
+<summary><strong>2. <code>val sharedViewModel: SensorViewModel = viewModel()</code></strong></summary>
+
+- **What is it?** Requests our `SensorViewModel` at the top level of the app, **above** `NavHost`.
+- **Why does position matter so much?** Every destination inside `NavHost` gets its own `NavBackStackEntry`. If you called `viewModel()` *inside* `DashboardScreen`, pressing Back would pop that entry off the stack and **destroy the ViewModel**—resetting moisture to 50%! Placing `viewModel()` here scopes it to the Activity, so it survives both navigation and screen rotations—and shares live data with `WelcomeScreen` too.
+- **The Metaphor:** A **Shared Vault in the Main Hallway**. Instead of each room keeping a private sticky note that burns down when you close the door, both rooms look through the glass at the exact same Live Scoreboard in the hallway.
+
+</details>
+
+<details>
+<summary><strong>3. <code>NavHost(..., modifier = modifier)</code></strong></summary>
+
+- **What is it?** A container acting as a placeholder where your active screen is swapped in and out.
+- **Why do we pass <code>modifier = modifier</code> from <code>MainActivity</code>?** `Scaffold` measures the device's system bars and computes `innerPadding` so your content doesn't collide with the camera cutout or status bar. Forwarding `Modifier.padding(innerPadding)` into `NavHost` ensures **every** screen displayed inside it automatically respects the phone's safe area.
+- **The Metaphor:** The **Theater Stage**. Your screens walk on and off this stage one at a time, and `modifier` paints the chalk lines showing the safe boundaries of the stage.
+
+</details>
+
+<details>
+<summary><strong>4. Navigation Lambdas (<code>onStartMonitoring</code> &amp; <code>onNavigateBack</code>)</strong></summary>
+
+- **Why didn't we pass <code>navController</code> directly into <code>WelcomeScreen</code>?** Passing `NavController` into child Composables breaks UDF, tightly couples your UI to the Navigation library, and ruins `@Preview` and unit tests.
+- **How does it work instead?** `WelcomeScreen` simply calls `onStartMonitoring()`—like a waiter ringing the kitchen bell. `GreenThumbApp` hears the bell and executes `navController.navigate(Screen.Dashboard.route)`. Likewise, `DashboardScreen` rings `onNavigateBack()`, and `GreenThumbApp` calls `navController.popBackStack()`.
+- **The Metaphor:** **Stage Manager vs. Actors.** Actors (screens) shouldn't grab the lighting rig or rearrange the scenery themselves—they just hit their mark and cue the Stage Manager (`NavHost`) to change the scene.
+
+</details>
+
+---
+
+## Architectural Summary: The 4W2H Matrix
+
+To lock in everything you built across the entire **Reactive UI** module, view **GreenThumb** through our **4W2H Compose Matrix**:
+
+| Dimension | Question | The GreenThumb Implementation |
+| :--- | :--- | :--- |
+| **0. WHAT** | Data Type | Immutable `data class SensorUiState` (with derived `statusLabel`). Navigation routes use a `sealed class`. |
+| **1. WHERE** | Storage | Shared `SensorViewModel` instantiated **above** `NavHost` so state survives screen swaps and is shared by both screens. |
+| **2. WHEN** | Processing | `Column` (Eager) — static UI with a handful of elements (no long scrollable list needing `LazyColumn`). |
+| **3. WHO** | Data Flow | **UDF**: `StateFlow` pushes snapshots down; lambdas (`onMoistureChange`, `onStartMonitoring`, `onNavigateBack`) send events up. |
+| **4. HOW** | Reactivity | `collectAsStateWithLifecycle()` inside `NavHost` destinations translates the Live Scoreboard into Compose `State<T>` for stateless screens. |
+| **5. HOW LONG** | Lifecycle | `ViewModel` scope (survives rotation & navigation until the user permanently exits the app). `NavController` survives via `rememberNavController()`. |
+
+:::note Key Takeaway (and What Comes Next!)
+Whenever you design a new feature, run it through the 4W2H Matrix.
+Notice row **5 (HOW LONG)**: our Shared Vault survives rotations and navigation—but what happens if the user swipes the entire app away from Recent Apps and opens it tomorrow? Our moisture resets back to 50%!
+
+To survive a full app restart, our next module will upgrade **HOW LONG** from memory (`ViewModel`) to permanent storage (**DataStore / Room Database**) and real network APIs.
+:::

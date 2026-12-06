@@ -1,0 +1,272 @@
+---
+title: Lab - Coroutines Exercises
+sidebar_label: Coroutines Exercises
+---
+
+# Lab: Coroutines Practice Challenges
+
+Test your understanding of the **Single Barista (Main Thread)**, `delay()` vs. `Thread.sleep()`, `withContext(Dispatchers.IO)`, and **Structured Concurrency** with these three short console challenges.
+
+---
+
+### Exercise 1: Unfreeze the Café (`Thread.sleep` vs. `delay`)
+
+Our new intern tried to serve 3 breakfast orders concurrently on the `main` thread, so the total wait time should be **3 seconds** (the slowest item). Instead, the café freezes up and takes a painful **6 seconds**!
+
+Spot the blocking mistake, fix the code so all 3 orders run concurrently, and predict the **exact order** in which the items finish.
+
+```kotlin
+import kotlinx.coroutines.*
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
+
+fun main() = runBlocking {
+    val totalTime = measureTime {
+        // Order 1: Slowest (3 seconds)
+        val job1 = launch {
+            println("🥞 Starting pancakes...")
+            Thread.sleep(3000)
+            println("🥞 Pancakes ready!")
+        }
+
+        // Order 2: Medium (2 seconds)
+        val job2 = launch {
+            println("☕ Brewing latte...")
+            Thread.sleep(2000)
+            println("☕ Latte ready!")
+        }
+
+        // Order 3: Fastest (1 second)
+        val job3 = launch {
+            println("🍊 Pouring orange juice...")
+            Thread.sleep(1000)
+            println("🍊 Orange juice ready!")
+        }
+
+        // Wait for all 3 orders before stopping the timer
+        joinAll(job1, job2, job3)
+    }
+
+    println("\n⏱️ All orders served in: $totalTime")
+}
+```
+
+**Expected Console Output (after fixing):**
+```text
+🥞 Starting pancakes...
+☕ Brewing latte...
+🍊 Pouring orange juice...
+🍊 Orange juice ready!
+☕ Latte ready!
+🥞 Pancakes ready!
+
+⏱️ All orders served in: ~3s
+```
+
+<details>
+    <summary>✅ Check Solution</summary>
+
+    Replace every `Thread.sleep(...)` with suspending `delay(...)`. Because `Thread.sleep()` blocks the single `main` thread, Order 2 couldn't even start until Order 1 finished (`3s + 2s + 1s = 6s`). With `delay()`, each coroutine steps aside while waiting, so all three overlap and finish in ~3 seconds in order from fastest to slowest.
+
+    ```kotlin
+    import kotlinx.coroutines.*
+    import kotlin.time.Duration.Companion.seconds
+    import kotlin.time.measureTime
+
+    fun main() = runBlocking {
+        val totalTime = measureTime {
+            val job1 = launch {
+                println("🥞 Starting pancakes...")
+                delay(3.seconds)
+                println("🥞 Pancakes ready!")
+            }
+
+            val job2 = launch {
+                println("☕ Brewing latte...")
+                delay(2.seconds)
+                println("☕ Latte ready!")
+            }
+
+            val job3 = launch {
+                println("🍊 Pouring orange juice...")
+                delay(1.seconds)
+                println("🍊 Orange juice ready!")
+            }
+
+            joinAll(job1, job2, job3)
+        }
+
+        println("\n⏱️ All orders served in: $totalTime")
+    }
+    ```
+</details>
+
+---
+
+### Exercise 2: Move Heavy Work to the Back Room (`Dispatchers.IO`)
+
+You are writing a helper function `fetchStudentGrade(name: String): Int` that simulates querying a slow cloud database (taking **2 seconds**).
+
+Complete the two `TODO` sections below so that:
+1. `fetchStudentGrade` is a `suspend` function that moves its work to **`Dispatchers.IO`** using `withContext(...)`, prints which thread it is running on, waits 2 seconds, and returns `95`.
+2. Inside `main()`, launch the download in the background so `"👆 UI is still responsive!"` prints **immediately** (before the grade arrives), and then print the result along with the thread name back on `main`.
+
+```kotlin
+import kotlinx.coroutines.*
+import kotlin.time.Duration.Companion.seconds
+
+// TODO 1: Make this a suspend function running safely on Dispatchers.IO
+fun fetchStudentGrade(name: String): Int {
+    TODO("Switch to Dispatchers.IO, print thread name, delay 2s, return 95")
+}
+
+fun main() = runBlocking {
+    println("📱 Screen opened on: [${Thread.currentThread().name}]")
+
+    // TODO 2: Launch a coroutine that calls fetchStudentGrade("Alice")
+    // and prints: "✅ Grade for Alice: $grade on [${Thread.currentThread().name}]"
+
+    println("👆 UI is still responsive on: [${Thread.currentThread().name}]")
+}
+```
+
+:::info Think Before Running
+When `withContext(Dispatchers.IO)` finishes and returns `95`, which thread prints `"✅ Grade for Alice: 95"`? Does it stay on a background worker thread, or jump right back to `main`?
+:::
+
+<details>
+    <summary>✅ Check Solution</summary>
+
+`withContext(Dispatchers.IO)` moves **only** the block inside it to a background IO worker thread (`DefaultDispatcher-worker-...`). The moment it returns `95`, execution automatically resumes back on `[main]`—ready to safely update the UI!
+
+    ```kotlin
+    import kotlinx.coroutines.*
+    import kotlin.time.Duration.Companion.seconds
+
+    suspend fun fetchStudentGrade(name: String): Int = withContext(Dispatchers.IO) {
+        println("📦 Fetching grade for $name on: [${Thread.currentThread().name}]")
+        delay(2.seconds)
+        95
+    }
+
+    fun main() = runBlocking {
+        println("📱 Screen opened on: [${Thread.currentThread().name}]")
+
+        launch {
+            val grade = fetchStudentGrade("Alice")
+            println("✅ Grade for Alice: $grade on: [${Thread.currentThread().name}]")
+        }
+
+        println("👆 UI is still responsive on: [${Thread.currentThread().name}]")
+    }
+    ```
+
+**Console Output:**
+    ```text
+    📱 Screen opened on: [main]
+    👆 UI is still responsive on: [main]
+    📦 Fetching grade for Alice on: [DefaultDispatcher-worker-1]
+    ✅ Grade for Alice: 95 on: [main]
+    ```
+</details>
+
+---
+
+### Exercise 3: Hunt Down the Memory Leak (Structured Concurrency)
+
+Below is a simulation of a user opening a Profile Screen, starting two background jobs (a live clock and a slow 4-second photo upload), and then **closing the screen after 1.5 seconds**.
+
+Run the code (or trace it carefully). Even though `screenJob.cancel()` is called when the user leaves, **one coroutine refuses to die** and prints `"📸 Photo uploaded!"` to a dead screen!
+
+1. Find out **why** the upload coroutine escaped cancellation.
+2. Fix the code using **Structured Concurrency** so cancelling `screenJob` cleanly stops **both** child coroutines.
+
+```kotlin
+import kotlinx.coroutines.*
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+fun main() = runBlocking {
+    val screenJob = launch {
+        // Child 1: Live heartbeat every 500ms
+        launch {
+            var ticks = 0
+            while (true) {
+                println("💓 Screen alive (${ticks * 500}ms)")
+                delay(500.milliseconds)
+                ticks++
+            }
+        }
+
+        // 🐛 Child 2: Look closely at WHICH scope launches this upload!
+        CoroutineScope(Dispatchers.IO).launch {
+            println("📸 Uploading huge profile photo...")
+            delay(4.seconds)
+            println("📸 Photo uploaded! (💥 CRASH: Screen no longer exists!)")
+        }
+    }
+
+    delay(1500.milliseconds)
+    println("\n🚪 User pressed Back! Closing screen...")
+    screenJob.cancel()
+
+    // Keep main() alive for a moment so we can catch any leaked coroutines!
+    delay(3500.milliseconds)
+    println("🏁 App idle.")
+}
+```
+
+**Expected Console Output (after fixing):**
+```text
+💓 Screen alive (0ms)
+📸 Uploading huge profile photo...
+💓 Screen alive (500ms)
+💓 Screen alive (1000ms)
+
+🚪 User pressed Back! Closing screen...
+🏁 App idle.
+```
+
+<details>
+    <summary>✅ Check Solution</summary>
+
+**What went wrong?**
+    Writing `CoroutineScope(Dispatchers.IO).launch { ... }` created a brand-new, **detached orphan scope** that had zero connection to `screenJob`. When `screenJob.cancel()` ran, it cancelled Child 1 (the heartbeat), but had no idea the photo upload even existed! *(This is the exact same reason you should avoid `GlobalScope.launch` in Android apps.)*
+
+**The Fix:**
+    Launch the upload directly inside `screenJob`'s scope using `launch(Dispatchers.IO) { ... }`. Now it is a proper child in the parent-child tree: cancelling `screenJob` instantly cancels both children—zero memory leaks!
+
+    ```kotlin
+    import kotlinx.coroutines.*
+    import kotlin.time.Duration.Companion.milliseconds
+    import kotlin.time.Duration.Companion.seconds
+
+    fun main() = runBlocking {
+        val screenJob = launch {
+            // Child 1: Live heartbeat
+            launch {
+                var ticks = 0
+                while (true) {
+                    println("💓 Screen alive (${ticks * 500}ms)")
+                    delay(500.milliseconds)
+                    ticks++
+                }
+            }
+
+            // ✅ Child 2: Properly attached to the parent screenJob!
+            launch(Dispatchers.IO) {
+                println("📸 Uploading huge profile photo...")
+                delay(4.seconds)
+                println("📸 Photo uploaded!") // Cancelled cleanly—never runs!
+            }
+        }
+
+        delay(1500.milliseconds)
+        println("\n🚪 User pressed Back! Closing screen...")
+        screenJob.cancel()
+
+        delay(3500.milliseconds)
+        println("🏁 App idle. Zero leaks!")
+    }
+    ```
+</details>

@@ -1,0 +1,386 @@
+---
+title: Real-World UI State (Search, Delete & Errors)
+sidebar_label: Real-World UI State
+---
+
+# 3. Surviving Reality: Search, Delete & Errors
+
+Right now, our **Classroom Check-In** app lives in a fairy tale—a magical universe where Wi-Fi never drops, teachers never mistype `"Alicce"`, and nobody ever needs to find `"Zoe"` in a list of 40 students.
+
+In software engineering, we call that the **Happy Path**. And in real life, users destroy the Happy Path within 12 seconds of opening your app.
+
+Today, we upgrade our **Vault (`ClassroomViewModel`)** and our **Organized Binder (`ClassroomState`)** to survive three real-world situations—without breaking a single rule of Unidirectional Data Flow (UDF):
+
+1. **Search & Live Counter** (filtering data without accidentally deleting your master list).
+2. **Deleting an Item from `LazyColumn`** (sending an event *with a passenger* up to the ViewModel).
+3. **Handling Network Errors in `viewModelScope`** (and avoiding the dreaded *Spinner of Eternal Doom*).
+
+---
+
+## Step 1: Upgrading the Organized Binder (`ClassroomState`)
+
+Instead of scattering extra `MutableStateFlow` variables all over our ViewModel, we simply add new tabs to our single immutable Binder:
+
+```kotlin
+data class ClassroomState(
+    val studentName: String = "",
+    val searchQuery: String = "",
+    val presentStudents: List<String> = emptyList(),
+    val isSaving: Boolean = false,
+    val errorMessage: String? = null // null = all good! String = show red alert banner!
+) {
+    // A "Computed Property" — calculated on the fly from our source of truth!
+    val filteredStudents: List<String>
+        get() = if (searchQuery.isBlank()) {
+            presentStudents
+        } else {
+            presentStudents.filter { student ->
+                student.contains(searchQuery.trim(), ignoreCase = true)
+            }
+        }
+}
+```
+
+### Why `filteredStudents` is a `get()` property (and NOT a second `List`)
+**Real-world Metaphor:** *The Tinted Magnifying Glass.*
+
+Imagine a beginner who tries to implement search by overwriting `presentStudents` with only the matching names. The moment the user deletes their search text... **half the class has vanished into thin air!**
+
+Instead, `presentStudents` remains your **Single Source of Truth** (the master attendance sheet locked in the Binder). `filteredStudents` is just a magnifying glass laid on top of it:
+- Whenever `searchQuery` or `presentStudents` changes, `ClassroomState` updates via `.copy()`.
+- The UI reads `state.filteredStudents`, sees the filtered view immediately, and the master list stays 100% untouched.
+
+---
+
+## Step 2: The Complete Upgraded App
+
+Copy this upgraded version into your project. It adds a search bar, a delete button on every student card, and a simulated Wi-Fi crash!
+
+:::tip Easter Egg Crash Test
+To test our error handling without unplugging your router, try checking in a student named **`Voldemort`** (or **`404`**). Our simulated cloud server will politely panic and throw a network error!
+:::
+
+```kotlin
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
+
+// 1. THE ORGANIZED BINDER (WHAT)
+data class ClassroomState(
+    val studentName: String = "",
+    val searchQuery: String = "",
+    val presentStudents: List<String> = emptyList(),
+    val isSaving: Boolean = false,
+    val errorMessage: String? = null
+) {
+    val filteredStudents: List<String>
+        get() = if (searchQuery.isBlank()) {
+            presentStudents
+        } else {
+            presentStudents.filter { it.contains(searchQuery.trim(), ignoreCase = true) }
+        }
+}
+
+// 2. THE VAULT (WHERE & WHO)
+class ClassroomViewModel : ViewModel() {
+
+    private val _uiState = MutableStateFlow(ClassroomState())
+    val uiState: StateFlow<ClassroomState> = _uiState.asStateFlow()
+
+    fun updateName(newName: String) {
+        _uiState.update { it.copy(studentName = newName) }
+    }
+
+    fun updateSearchQuery(newQuery: String) {
+        _uiState.update { it.copy(searchQuery = newQuery) }
+    }
+
+    fun removeStudent(studentName: String) {
+        _uiState.update { current ->
+            current.copy(presentStudents = current.presentStudents - studentName)
+        }
+    }
+
+    fun dismissError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun checkInStudent() {
+        val trimmedName = _uiState.value.studentName.trim()
+        if (trimmedName.isEmpty() || _uiState.value.isSaving) return
+
+        viewModelScope.launch {
+            // Clear any old error and show the spinner
+            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+
+            try {
+                // Slow background network call on Dispatchers.IO
+                saveStudentToCloud(trimmedName)
+
+                // Success! Update the list and clear the input box
+                _uiState.update { current ->
+                    val updatedList = if (trimmedName in current.presentStudents) {
+                        current.presentStudents
+                    } else {
+                        current.presentStudents + trimmedName
+                    }
+                    current.copy(
+                        presentStudents = updatedList,
+                        studentName = ""
+                    )
+                }
+            } catch (e: IOException) {
+                // Failure! Turn the crash into a friendly UI state message
+                _uiState.update {
+                    it.copy(errorMessage = e.message ?: "Network error. Please try again.")
+                }
+            } finally {
+                // ALWAYS stop the spinner—whether we succeeded OR crashed!
+                _uiState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    private suspend fun saveStudentToCloud(name: String) = withContext(Dispatchers.IO) {
+        delay(2.seconds) // Pretend the school Wi-Fi is thinking really hard
+
+        // Deterministic crash test so everyone can trigger it on command!
+        if (name.equals("Voldemort", ignoreCase = true) || name == "404") {
+            throw IOException("Cloud Server panicked! Could not check in '$name'.")
+        }
+    }
+}
+
+// 3. THE UI (HOW)
+@Composable
+fun ClassroomCheckInScreen(
+    viewModel: ClassroomViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Smart Counter: reacts to both total count AND active search filter
+        val counterText = if (state.searchQuery.isBlank()) {
+            "Students Present: ${state.presentStudents.size}"
+        } else {
+            "Showing ${state.filteredStudents.size} of ${state.presentStudents.size} students"
+        }
+
+        Text(
+            text = counterText,
+            style = MaterialTheme.typography.headlineSmall
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Error Banner (only appears when errorMessage is NOT null!)
+        if (state.errorMessage != null) {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = state.errorMessage!!,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { viewModel.dismissError() }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Dismiss error",
+                            tint = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+        }
+
+        // Check-In Input
+        OutlinedTextField(
+            value = state.studentName,
+            onValueChange = { viewModel.updateName(it) },
+            label = { Text("Enter student name (try 'Voldemort'!)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Button(
+            onClick = { viewModel.checkInStudent() },
+            enabled = !state.isSaving,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (state.isSaving) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text("Check In")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Search Bar (The Magnifying Glass)
+        OutlinedTextField(
+            value = state.searchQuery,
+            onValueChange = { viewModel.updateSearchQuery(it) },
+            label = { Text("Search present students...") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Student List (The Drive-Thru with a Delete Button)
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
+            items(
+                items = state.filteredStudents,
+                key = { student -> student } // Gives each row a stable ID!
+            ) { student ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    elevation = CardDefaults.cardElevation(2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(text = student, style = MaterialTheme.typography.bodyLarge)
+
+                        // Event flows UP with a passenger (which student to delete!)
+                        IconButton(onClick = { viewModel.removeStudent(student) }) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Remove $student",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+---
+
+## Breaking Down the 3 New Superpowers
+
+### 1. Deleting from a `LazyColumn`: Events with Passengers
+In our previous lesson, the **Waiter** (the UI) walked into the kitchen (the ViewModel) and yelled *"Check in!"* without passing any arguments, because `studentName` was already inside the Binder.
+
+Deleting a student from a list is different—there might be 20 trash-can icons on the screen at once! The Waiter has to tell the kitchen **which specific table** wants to leave:
+
+```kotlin
+IconButton(onClick = { viewModel.removeStudent(student) })
+```
+
+Notice we also added `key = { student -> student }` inside `LazyColumn`'s `items(...)`:
+- **Without `key`:** Compose tracks rows by position (`0, 1, 2`). Delete row `0`, and Compose gets confused and redraws every single card below it.
+- **With `key`:** Compose knows *"Oh, that's Alice's card!"* and surgically removes just Alice without disturbing Bob or Charlie. *(Since we prevent duplicate names in our list, `student` is a safe unique key—in real database apps, you'll use `student.id`.)*
+
+---
+
+### 2. Surviving the Apocalypse: `try / catch / finally` in `viewModelScope`
+When an exception happens inside a coroutine and nobody catches it, **your entire app crashes to the home screen**. Not a great user experience!
+
+Inside `checkInStudent()`, we wrapped the cloud call in a **3-part safety net**:
+
+| Block | Role | Metaphor |
+| :--- | :--- | :--- |
+| **`try { ... }`** | Runs the risky cloud call and updates the student list on success. | 🧗 **Walking the Tightrope** |
+| **`catch (e: IOException)`** | Catches network failures and writes a human-readable `errorMessage` into `ClassroomState`. | 🥅 **The Safety Net** |
+| **`finally { ... }`** | Sets `isSaving = false` **no matter what happened** above. | 🧹 **Turning Off the Stove** |
+
+:::warning Beware the "Spinner of Eternal Doom"!
+What happens if you put `isSaving = false` inside `try` (right after `saveStudentToCloud`) instead of inside `finally`?
+
+When `"Voldemort"` throws an `IOException`, Kotlin jumps straight to `catch` and **skips** `isSaving = false`. The Check-In button stays disabled with a spinning circle **forever**, forcing the user to uninstall your app in frustration!
+
+Putting `_uiState.update { it.copy(isSaving = false) }` inside **`finally`** guarantees the spinner *always* stops.
+:::
+
+:::tip Pro Coroutines Habit: Catch Specific Exceptions!
+Notice we wrote `catch (e: IOException)` instead of `catch (e: Exception)`. Why?
+When a user closes the screen, `viewModelScope` stops running coroutines by throwing a special invisible `CancellationException`. If you lazily catch every `Exception`, you might accidentally swallow cancellation signals! Catching specific failures like `IOException` keeps Structured Concurrency working properly.
+:::
+
+---
+
+### 3. Even Dismissing an Error Obeys UDF!
+Look closely at the red Error Banner's `X` button:
+- Can the Composable hide the banner by setting `state.errorMessage = null`? **NO!** `state` is read-only!
+- Instead, tapping `X` sends an event **up** (`viewModel.dismissError()`), the ViewModel sets `errorMessage = null` in the Vault, and the new state flows **down**—making the banner vanish cleanly.
+
+**Bonus perk:** Try typing `"Voldemort"`, wait for the red error banner to appear, and **rotate your phone**. Because `errorMessage` lives inside `ClassroomState` in the Vault, even the error banner survives rotation until the user explicitly dismisses it or tries again!
+
+---
+
+## Mini-Challenge: Boss Fight for Your Classroom App
+
+Before moving on, try adding **one** of these upgrades on your own—sticking strictly to UDF:
+
+1. **The "Panic Button":** Add a `clearSearch()` function to `ClassroomViewModel` and a small `X` (`Icons.Default.Close`) `trailingIcon` inside the Search `OutlinedTextField` that only appears when `state.searchQuery.isNotEmpty()`.
+2. **Empty Search State:** What if the user searches for `"Batman"` and `state.filteredStudents` is empty, even though `state.presentStudents` is *not* empty? Display a friendly message: `"No students match '${state.searchQuery}'"` instead of a blank white void.
+3. **Duplicate Warning:** Right now, checking in `"Alice"` twice silently ignores the second attempt. Update `checkInStudent()` so that trying to check in a student who is already present sets `errorMessage = "'$trimmedName' is already checked in!"`—without even wasting a 2-second network call!
+
+---
+
+## Summary Cheat Sheet
+
+| Pattern | How We Implemented It | Why It Matters |
+| :--- | :--- | :--- |
+| **Derived / Filtered State** | `val filteredStudents get() = ...` inside `ClassroomState` | Filters the UI without ever destroying your master `presentStudents` list. |
+| **Parameterized Event** | `viewModel.removeStudent(student)` | Lets items inside a `LazyColumn` tell the ViewModel *which* item was clicked. |
+| **Stable List Keys** | `items(state.filteredStudents, key = { it })` | Prevents Compose from getting confused and redrawing the whole list on delete. |
+| **Error as State** | `val errorMessage: String? = null` + `dismissError()` | Turns crashes into clean, rotation-safe UI banners instead of crashing the app. |
+| **Safe Loading Reset** | `finally { _uiState.update { it.copy(isSaving = false) } }` | Prevents the *Spinner of Eternal Doom* when a background coroutine fails. |
