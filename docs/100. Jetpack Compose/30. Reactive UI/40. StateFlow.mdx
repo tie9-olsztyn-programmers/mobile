@@ -290,6 +290,21 @@ In professional Android architecture, you almost always use `MutableStateFlow` a
 
 Why? Because you don't want your UI (the screen) to accidentally delete or corrupt your business data. Only your logic class (`ViewModel`) should be allowed to modify the list of students.
 
+:::tip[ViewModel as the Head Chef in the Kitchen]
+Think of your **Jetpack Compose** screen as the **dining room**, and the **`ViewModel`** as the **head chef in the kitchen**.
+
+The dining room (UI) constantly rearranges itself during recomposition—and when you rotate the phone,
+it can be torn down and rebuilt from scratch. If you kept orders and recipes out on the tables, everything would be lost
+in a split second. The head chef (`ViewModel`) stays safe in the back: tracking orders (**app state**),
+preparing the data (**business logic**), and placing finished dishes on the pass (`StateFlow`).
+The refreshed dining room simply walks up, picks up the latest state, and serves
+it to the user—without losing data on every screen rotation.
+:::
+
+
+
+
+
 Here is the standard pattern every Android developer uses:
 
 ```kotlin
@@ -348,6 +363,29 @@ fun ClassroomCheckInScreen(
     }
 }
 ```
+
+In `MainActivity.kt`:
+```kotlin
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val viewModel = ClassroomViewModel()
+
+        enableEdgeToEdge()
+        setContent {
+            MyApplicationtestyTheme {
+                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                    ClassroomCheckInScreen(viewModel=viewModel)
+                }
+            }
+        }
+    }
+}
+
+```
+
+
 
 ### 3. The Pattern You Just Built: Unidirectional Data Flow (UDF)
 Without even realizing it, you just implemented the core architectural pattern of Jetpack Compose—**Unidirectional Data Flow (UDF)**:
